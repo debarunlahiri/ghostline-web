@@ -10,7 +10,11 @@ body {
   overflow: hidden;
   background: #0d0f16;
   color: #fff;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   user-select: none;
 }
 
@@ -56,7 +60,9 @@ kbd {
   height: 24px;
   border: 1.5px solid #7b8cff;
   border-radius: 5px;
-  font: 700 13px system-ui, sans-serif;
+  font:
+    700 13px system-ui,
+    sans-serif;
   color: #aab5ff;
 }
 
@@ -145,7 +151,12 @@ kbd {
   width: 26px;
   height: 2px;
   /* Leave the centre open so the crosshair stays readable. */
-  background: linear-gradient(90deg, currentColor 0 30%, transparent 30% 70%, currentColor 70%);
+  background: linear-gradient(
+    90deg,
+    currentColor 0 30%,
+    transparent 30% 70%,
+    currentColor 70%
+  );
   transform: rotate(45deg);
 }
 
@@ -316,7 +327,11 @@ kbd {
 .scope {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at center, transparent 0 38vmin, #000 38.6vmin);
+  background: radial-gradient(
+    circle at center,
+    transparent 0 38vmin,
+    #000 38.6vmin
+  );
   animation: scope-in 0.18s ease-out;
 }
 
@@ -365,6 +380,107 @@ kbd {
   color: #ffd23f;
 }
 
+.sector {
+  position: absolute;
+  top: 24px;
+  left: 40px;
+  width: 220px;
+  text-shadow: 0 1px 4px #000;
+}
+
+.sector strong {
+  display: block;
+  font-size: 26px;
+}
+
+.sector span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #cfd5ff;
+}
+
+.sector em {
+  display: block;
+  margin-top: 6px;
+  color: #ffd23f;
+  font-weight: 800;
+}
+
+.announce {
+  position: absolute;
+  top: 22%;
+  width: 100%;
+  text-align: center;
+  text-shadow: 0 2px 8px #000;
+  animation: announce 3.2s ease-out forwards;
+}
+
+.announce strong {
+  display: block;
+  font-size: 44px;
+}
+
+.announce span {
+  font-size: 17px;
+  color: #cfd5ff;
+}
+
+@keyframes announce {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  10%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.feed {
+  position: absolute;
+  top: 62%;
+  width: 100%;
+  text-align: center;
+  font-weight: 800;
+  text-shadow: 0 1px 4px #000;
+  animation: fade 1.8s ease-in forwards;
+}
+
+.threat {
+  position: absolute;
+  left: calc(50% - 90px);
+  top: calc(50% - 90px);
+  width: 180px;
+  height: 180px;
+  display: flex;
+  justify-content: center;
+}
+
+.threat i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ff5a1f;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 24px;
+  text-align: center;
+}
+
+.reserve,
+.grenades {
+  color: #cfd5ff;
+}
+
+.grenades {
+  margin-top: 6px;
+}
+
 /* ---------- Screens ---------- */
 
 .screen {
@@ -403,14 +519,81 @@ kbd {
 }
 
 .tagline,
-.controls,
 .best {
   color: #aab2cc;
 }
 
 .controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+  width: min(880px, 100%);
+  flex-shrink: 0;
+  text-align: left;
   font-size: 13px;
-  max-width: 640px;
+}
+
+.controls section {
+  padding: 14px 16px;
+  background: rgba(123, 140, 255, 0.07);
+  border: 1px solid rgba(123, 140, 255, 0.22);
+  border-radius: 12px;
+}
+
+.controls h3 {
+  margin-bottom: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7b8cff;
+}
+
+.controls ul {
+  list-style: none;
+}
+
+.controls li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  color: #d5daea;
+}
+
+.controls svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  fill: #7b8cff;
+}
+
+.controls .keys {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.controls kbd {
+  padding: 0 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  font-size: 13px;
+  color: #aab2cc;
+}
+
+.credits a {
+  color: #7b8cff;
+}
+
+.credits a:hover {
+  color: #fff;
 }
 
 .error {
@@ -492,13 +675,124 @@ dd {
   font-weight: 800;
 }
 
-@media (max-width: 900px) {
+/* ---------- Screen sizes ---------- */
+
+.screen h1 {
+  font-size: clamp(40px, 9vw, 72px);
+}
+
+.screen h2 {
+  font-size: clamp(30px, 6vw, 48px);
+}
+
+.final {
+  font-size: clamp(48px, 10vw, 80px);
+}
+
+.screen > * {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.row,
+.choices,
+.actions {
+  flex-wrap: wrap;
+}
+
+/* Each corner of the HUD shrinks or grows toward its own corner. */
+.health {
+  transform: scale(var(--hud, 1));
+  transform-origin: bottom left;
+}
+
+.weapon {
+  transform: scale(var(--hud, 1));
+  transform-origin: bottom right;
+}
+
+.sector {
+  transform: scale(var(--hud, 1));
+  transform-origin: top left;
+}
+
+.score {
+  transform: translateX(-50%) scale(var(--hud, 1));
+  transform-origin: bottom center;
+}
+
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .hud {
+    --hud: 1.35;
+  }
+}
+
+@media (max-width: 1200px), (max-height: 720px) {
+  .hud {
+    --hud: 0.8;
+  }
+}
+
+@media (max-width: 800px), (max-height: 520px) {
+  .hud {
+    --hud: 0.6;
+  }
+
+  .health,
+  .weapon {
+    bottom: 16px;
+  }
+
+  .health,
+  .sector {
+    left: 16px;
+  }
+
+  .weapon {
+    right: 16px;
+  }
+
+  .weapon .hint,
+  .ammo svg {
+    display: none;
+  }
+
+  .screen {
+    gap: 12px;
+    padding: 16px 12px;
+  }
+}
+
+@media (max-height: 420px) {
+  .slots {
+    display: none;
+  }
+}
+
+/* The clock and score move up where the corners would run into them. */
+@media (max-width: 1000px) {
   .score {
     bottom: auto;
     top: 12px;
+    transform-origin: top center;
   }
 
   .ammo svg {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .score {
+    left: auto;
+    right: 12px;
+    width: auto;
+    transform: scale(var(--hud, 1));
+    transform-origin: top right;
+  }
+
+  .score .stars,
+  .score .progress {
     display: none;
   }
 }

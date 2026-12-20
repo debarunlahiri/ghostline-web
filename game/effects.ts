@@ -23,15 +23,28 @@ export class Effects {
   private readonly sparkGeometry = new THREE.BoxGeometry(0.025, 0.025, 0.025);
   private readonly tracerGeometry = new THREE.BoxGeometry(0.012, 0.012, 1);
   private readonly puffGeometry = new THREE.SphereGeometry(0.05, 8, 6);
-  private readonly casingGeometry = new THREE.CylinderGeometry(0.009, 0.009, 0.045, 8);
+  private readonly casingGeometry = new THREE.CylinderGeometry(
+    0.009,
+    0.009,
+    0.045,
+    8,
+  );
   private readonly holeGeometry = new THREE.CircleGeometry(0.035, 10);
   private readonly materials = {
     wall: unlit(0xffb060),
     bot: unlit(0xff3a3a),
     friendly: unlit(0xffd080),
     enemy: unlit(0xff5a2a),
-    casing: new THREE.MeshStandardMaterial({ color: 0xd9a441, metalness: 0.8, roughness: 0.35 }),
-    hole: new THREE.MeshBasicMaterial({ color: 0x0a0605, polygonOffset: true, polygonOffsetFactor: -2 }),
+    casing: new THREE.MeshStandardMaterial({
+      color: 0xd9a441,
+      metalness: 0.8,
+      roughness: 0.35,
+    }),
+    hole: new THREE.MeshBasicMaterial({
+      color: 0x0a0605,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    }),
   };
 
   constructor(private readonly scene: THREE.Scene) {}
@@ -50,9 +63,15 @@ export class Effects {
     for (let i = 0; i < 8; i++) {
       const mesh = new THREE.Mesh(this.sparkGeometry, this.materials[kind]);
       mesh.position.copy(point);
-      const velocity = new THREE.Vector3().randomDirection().multiplyScalar(1 + Math.random() * 2);
+      const velocity = new THREE.Vector3()
+        .randomDirection()
+        .multiplyScalar(1 + Math.random() * 2);
       if (normal) velocity.addScaledVector(normal, 2);
-      this.add(mesh, { velocity, life: 0.12 + Math.random() * 0.22, gravity: 9 });
+      this.add(mesh, {
+        velocity,
+        life: 0.12 + Math.random() * 0.22,
+        gravity: 9,
+      });
     }
   }
 
@@ -70,6 +89,47 @@ export class Effects {
     if (this.holes.length > MAX_HOLES) this.holes.shift()!.removeFromParent();
   }
 
+  explosion(point: THREE.Vector3) {
+    for (let i = 0; i < 36; i++) {
+      const mesh = new THREE.Mesh(
+        this.sparkGeometry,
+        this.materials[i % 2 ? "wall" : "enemy"],
+      );
+      mesh.position.copy(point);
+      mesh.scale.setScalar(2 + Math.random() * 2);
+      const velocity = new THREE.Vector3()
+        .randomDirection()
+        .multiplyScalar(4 + Math.random() * 8);
+      velocity.y = Math.abs(velocity.y);
+      this.add(mesh, {
+        velocity,
+        life: 0.25 + Math.random() * 0.4,
+        gravity: 12,
+      });
+    }
+    for (let i = 0; i < 9; i++) {
+      const drift = new THREE.Vector3().randomDirection().multiplyScalar(1.6);
+      drift.y = Math.abs(drift.y) + 0.5;
+      this.puff(point, drift, 0.55);
+    }
+  }
+
+  /** The burst of light at an enemy's muzzle. */
+  muzzleFlash(point: THREE.Vector3, toward: THREE.Vector3) {
+    for (const [width, length, kind] of [
+      [5, 0.34, "friendly"],
+      [9, 0.12, "wall"],
+    ] as const) {
+      const mesh = new THREE.Mesh(this.sparkGeometry, this.materials[kind]);
+      mesh.position.copy(point);
+      mesh.lookAt(toward);
+      mesh.rotateZ(Math.random() * Math.PI);
+      mesh.scale.set(width, width, length / 0.025);
+      mesh.translateZ(length / 2);
+      this.add(mesh, { life: 0.05 });
+    }
+  }
+
   puff(point: THREE.Vector3, velocity: THREE.Vector3, opacity: number) {
     const material = new THREE.MeshBasicMaterial({
       color: 0x9a8a84,
@@ -82,7 +142,11 @@ export class Effects {
     this.add(mesh, { velocity, life: 0.5, grow: 4, fade: material });
   }
 
-  casing(position: THREE.Vector3, velocity: THREE.Vector3, onBounce: () => void) {
+  casing(
+    position: THREE.Vector3,
+    velocity: THREE.Vector3,
+    onBounce: () => void,
+  ) {
     const mesh = new THREE.Mesh(this.casingGeometry, this.materials.casing);
     mesh.position.copy(position);
     mesh.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
@@ -101,17 +165,26 @@ export class Effects {
       velocity.y -= particle.gravity * dt;
       next.copy(object.position).addScaledVector(velocity, dt);
 
-      if (particle.bounce && solids.some((solid) => solid.containsPoint(next))) {
+      if (
+        particle.bounce &&
+        solids.some((solid) => solid.containsPoint(next))
+      ) {
         if (!particle.bounced) particle.bounce();
         particle.bounced = true;
-        velocity.set(velocity.x * 0.5, Math.abs(velocity.y) * 0.35, velocity.z * 0.5);
+        velocity.set(
+          velocity.x * 0.5,
+          Math.abs(velocity.y) * 0.35,
+          velocity.z * 0.5,
+        );
       } else {
         object.position.copy(next);
-        if (particle.bounce && velocity.lengthSq() > 0.2) object.rotation.x += dt * 14;
+        if (particle.bounce && velocity.lengthSq() > 0.2)
+          object.rotation.x += dt * 14;
       }
 
       if (particle.grow) object.scale.addScalar(particle.grow * dt);
-      if (particle.fade) particle.fade.opacity *= Math.max(0, 1 - dt / particle.life);
+      if (particle.fade)
+        particle.fade.opacity *= Math.max(0, 1 - dt / particle.life);
       return true;
     });
   }
@@ -123,7 +196,10 @@ export class Effects {
     this.holes = [];
   }
 
-  private add(object: THREE.Mesh, options: Partial<Omit<Particle, "object">> & { life: number }) {
+  private add(
+    object: THREE.Mesh,
+    options: Partial<Omit<Particle, "object">> & { life: number },
+  ) {
     this.scene.add(object);
     this.particles.push({
       velocity: new THREE.Vector3(),

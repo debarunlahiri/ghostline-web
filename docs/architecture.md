@@ -1,0 +1,188 @@
+# Architecture
+
+[Back to the README](../README.md)
+
+## Overview
+
+React draws the menus and HUD as ordinary DOM elements. Everything else is a
+plain TypeScript game in `game/` that owns a three.js renderer and knows nothing
+about React.
+
+```
+app/page.tsx
+  └─ components/GhostlineGame.tsx   owns a Game, holds settings and best scores
+       ├─ Hud.tsx                   reads HudState
+       ├─ Menus.tsx + Controls.tsx  main menu, pause, results
+       └─ <div class="stage">       Game appends its canvas here
+                 │
+                 ▼
+            game/Game.ts            loop, input, rules
+```
+
+The boundary between the two is small:
+
+| Direction | Through |
+| --- | --- |
+| React → game | `updateSettings`, `start`, `resume`, `quit`, `dispose` |
+| Game → React | The `onHud(HudState)` callback |
+
+`HudState` (in `game/config.ts`) is emitted at most 30 times a second, and at
+once on events such as firing or switching weapon. One-off effects (hit markers,
+damage arcs, announcements, the kill feed) carry an `id` that increases each
+time; the HUD uses it as a React `key` so the CSS animation restarts.
+
+`phase` is one of:
+
+```
+menu ──start──▶ warmup (timed only) ──cross the gate──▶ live ──▶ over
+  ▲                                                               │
+  └──────────────────────────── quit ─────────────────────────────┘
+```
+
+Free roam goes straight from `menu` to `live`. Pausing is a separate `paused`
+flag that follows pointer lock.
+
+## The frame
+
+`Game.tick` runs on `requestAnimationFrame`. Elapsed time is capped at 0.1 s and
+split into steps of at most 0.05 s. Each `update` does, in order:
+
+1. `Player.update`: movement, collision, parkour, fall damage
+2. Gate check in the timed warm-up
+3. Melee and grenade timing
+4. Weapon: spin-up, reload, fire, spread and recoil
+5. Bots: think, move, shoot; remove the dead and lost; spawn replacements
+6. `Ballistics`, `Grenades`, `Pickups`, `Effects`
+7. Sector and combo timers
+8. The player's own legs
+9. Clock and end-of-round check
+10. HUD emit
+
+`render` then draws the world, clears depth, and draws the first-person weapon
+from its own scene and camera so it never clips into walls. A scoped sniper
+skips the weapon pass and the HUD draws the scope.
+
+## Modules
+
+### Rules and data
+
+| File | Contents |
+| --- | --- |
+| `game/config.ts` | Settings, difficulty, quality presets, `HudState` |
+| `game/arsenal.ts` | Player weapon stats, loadout, damage falloff |
+| `game/enemies.ts` | Enemy guns, types, sector scaling, third-person gun models |
+| `game/director.ts` | `Director` (sectors and combo) and `Pickups` |
+
+### World
+
+| File | Contents |
+| --- | --- |
+| `game/level.ts` | `buildArena` and `buildDistrict` |
+| `game/merge.ts` | Merges meshes that share a material to cut draw calls |
+| `game/nav.ts` | `NavGrid`: walkable heights and A* routes |
+
+A `Level` is a visible `THREE.Group` plus `solids`, a list of axis-aligned boxes
+(`THREE.Box3`). The same boxes are used for player collision, enemy movement,
+line of sight, bullets and grenades. There are no slopes or rotated colliders.
+
+Each level and its navigation grid are built the first time the mode is selected
+and then cached.
+
+### Actors
+
+| File | Contents |
+| --- | --- |
+| `game/player.ts` | First-person controller |
+| `game/parkour.ts` | `findLedge` and `findWall` |
+| `game/bots.ts` | `Bot` behaviour and `hasLineOfSight` |
+| `game/rig.ts` | Jointed humanoid with two-bone inverse kinematics |
+| `game/animator.ts` | Procedural poses, blended between movements |
+
+### Combat and presentation
+
+| File | Contents |
+| --- | --- |
+| `game/ballistics.ts` | Bullets with travel time and drop |
+| `game/grenades.ts` | Bouncing fused grenades |
+| `game/effects.ts` | Tracers, sparks, dust, holes, casings |
+| `game/weapon.ts` | First-person weapon models and animation |
+| `game/audio.ts` | Synthesised sounds |
+
+## Enemy AI
+
+Each `Bot.update` returns a `BotAction` (a shot, a grenade, or nothing), and
+`Game.perform` turns it into effects and damage. Bots never change player state
+themselves.
+
+A bot is in one of these, checked in order: dead, dropping in, traversing (climb
+or leap), rolling or sliding, airborne, or thinking. When thinking it:
+
+1. May use an ability (slide, dodge roll or jump).
+2. Heads for cover if it is reloading and the sector allows it.
+3. Strafes if it has a clear view and is close to its preferred range.
+4. Otherwise follows a path to the player, or patrols outside combat.
+
+Enemy gunfire is not simulated as bullets. Each pellet rolls against a hit
+chance built from the sector accuracy, the gun, the distance and whether the
+player is moving. Tracers are drawn to match the result.
+
+### Navigation
+
+`NavGrid` samples the level into one-metre cells holding the height a body can
+stand at. A* links them with four move types:
+
+| Move | Rule |
+| --- | --- |
+| `walk` | Height change up to 0.45 m |
+| `climb` | Up to 2.7 m higher |
+| `drop` | Up to 6.5 m lower |
+| `leap` | Across a gap of two or three cells |
+
+The last three are only used by "agile" routes. When the goal cannot be reached,
+the route ends at the closest reachable cell.
+
+## Animation
+
+`Rig` builds a humanoid from simple shapes and solves arms and legs with
+two-bone IK. Its body meshes are tagged with a hit zone (`head`, `body`, `legs`)
+and their owner, which is how `Ballistics` knows what was hit.
+
+`Animator` builds a full target pose every frame for the current motion and
+crossfades over 0.18 s when the motion changes. The same classes, with
+`legsOnly`, draw the player's legs when looking down.
+
+## Audio
+
+Every sound is rendered into sample buffers once, when audio is unlocked by a
+user gesture, from filtered noise, pitch-dropping thumps and short resonances.
+Playback varies the pitch, and a shared generated room reverb and a compressor
+sit on the output. Distant enemy shots and explosions are quieter and duller.
+
+## Input
+
+Input is read only while the canvas holds pointer lock, except Y (restart) and F
+(resume). Raw mouse movement is requested where the browser supports it. Ctrl+W
+cannot be blocked on Windows and Linux, so the page asks before closing during a
+round.
+
+## Persistence
+
+| Key | Value |
+| --- | --- |
+| `ghostline.settings` | Settings as JSON |
+| `ghostline.best.<difficulty>` | Best 1 minute score |
+| `ghostline.best.<difficulty>.<seconds>` | Best score for other lengths |
+| `ghostline.best.<difficulty>.freeroam` | Best free roam score |
+
+Storage errors are ignored, so the game still works when storage is blocked.
+Saved settings from older versions are merged over the defaults.
+
+## Performance
+
+- At most 2560 × 1440 pixels are drawn per frame.
+- **Auto** adjusts resolution between 0.5× and 1.25×: it steps down when frames
+  average over 20 ms, and steps up after several smooth seconds.
+- **Low** uses 0.65× resolution and caps enemies at 6. **High** uses the screen's
+  resolution up to 1.75×.
+- Antialiasing is off on machines with four cores or fewer.
+- Static scenery is merged by material, and the arena uses few lights.

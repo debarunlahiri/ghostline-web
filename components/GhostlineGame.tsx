@@ -1,15 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_SETTINGS, INITIAL_HUD, type HudState, type Settings } from "@/game/config";
+import {
+  DEFAULT_SETTINGS,
+  INITIAL_HUD,
+  type HudState,
+  type Settings,
+} from "@/game/config";
 import { Game } from "@/game/Game";
 import Hud from "./Hud";
 import { MainMenu, PauseScreen, Results } from "./Menus";
 
 const SETTINGS_KEY = "ghostline.settings";
-// One-minute rounds keep the original key so earlier best scores survive.
-const bestKey = ({ difficulty, duration }: Settings) =>
-  `ghostline.best.${difficulty}${duration === 60 ? "" : `.${duration}`}`;
+// One-minute timed rounds keep the original key so earlier best scores survive.
+const bestKey = ({ mode, difficulty, duration }: Settings) =>
+  mode === "freeroam"
+    ? `ghostline.best.${difficulty}.freeroam`
+    : `ghostline.best.${difficulty}${duration === 60 ? "" : `.${duration}`}`;
 
 function read(key: string): string | null {
   try {
@@ -42,13 +49,18 @@ export default function GhostlineGame() {
       game.current = new Game(stage.current, setHud);
     } catch (cause) {
       console.error(cause);
-      setError("Ghostline needs WebGL. Enable hardware acceleration and reload.");
+      setError(
+        "Ghostline needs WebGL. Enable hardware acceleration and reload.",
+      );
       return;
     }
 
     let saved = DEFAULT_SETTINGS;
     try {
-      saved = { ...DEFAULT_SETTINGS, ...JSON.parse(read(SETTINGS_KEY) ?? "{}") };
+      saved = {
+        ...DEFAULT_SETTINGS,
+        ...JSON.parse(read(SETTINGS_KEY) ?? "{}"),
+      };
     } catch {
       // Ignore a corrupt entry.
     }
@@ -96,10 +108,22 @@ export default function GhostlineGame() {
         />
       )}
       {hud.phase === "menu" && (
-        <MainMenu settings={settings} onChange={changeSettings} onPlay={play} best={best} error={error} />
+        <MainMenu
+          settings={settings}
+          onChange={changeSettings}
+          onPlay={play}
+          best={best}
+          error={error}
+        />
       )}
       {hud.phase === "over" && (
-        <Results hud={hud} best={best} newBest={newBest} onRestart={play} onQuit={() => game.current?.quit()} />
+        <Results
+          hud={hud}
+          best={best}
+          newBest={newBest}
+          onRestart={play}
+          onQuit={() => game.current?.quit()}
+        />
       )}
     </main>
   );

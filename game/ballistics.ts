@@ -32,7 +32,12 @@ export class Ballistics {
 
   constructor(private readonly effects: Effects) {}
 
-  fire(origin: THREE.Vector3, direction: THREE.Vector3, muzzle: THREE.Vector3, shot: Shot) {
+  fire(
+    origin: THREE.Vector3,
+    direction: THREE.Vector3,
+    muzzle: THREE.Vector3,
+    shot: Shot,
+  ) {
     this.bullets.push({
       shot,
       position: origin.clone(),
@@ -51,7 +56,13 @@ export class Ballistics {
     dt: number,
     solids: THREE.Box3[],
     bots: Bot[],
-    onBot: (bot: Bot, zone: HitZone, distance: number, shot: Shot) => void,
+    onBot: (
+      bot: Bot,
+      zone: HitZone,
+      distance: number,
+      shot: Shot,
+      from: THREE.Vector3,
+    ) => void,
   ) {
     for (const bot of bots) bot.group.updateMatrixWorld(true);
 
@@ -75,7 +86,9 @@ export class Ballistics {
 
       this.raycaster.set(bullet.position, direction);
       this.raycaster.far = distance;
-      const meshes = bots.filter((bot) => !bot.dead).flatMap((bot) => bot.hitMeshes);
+      const meshes = bots
+        .filter((bot) => !bot.dead)
+        .flatMap((bot) => bot.hitMeshes);
       const [first] = this.raycaster.intersectObjects(meshes, false);
       if (first) distance = first.distance;
 
@@ -89,7 +102,13 @@ export class Ballistics {
 
       if (first) {
         this.effects.impact(end, "bot");
-        onBot(first.object.userData.bot as Bot, first.object.userData.zone as HitZone, bullet.travelled, bullet.shot);
+        onBot(
+          first.object.userData.bot as Bot,
+          first.object.userData.zone as HitZone,
+          bullet.travelled,
+          bullet.shot,
+          end.clone().addScaledVector(direction, -bullet.travelled),
+        );
         return false;
       }
       if (struck) {

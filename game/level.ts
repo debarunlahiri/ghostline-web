@@ -1,10 +1,16 @@
 import * as THREE from "three";
 import { mergeByMaterial } from "./merge";
+import type { Bounds } from "./nav";
 
 export interface Level {
+  /** Everything visible, so levels can be swapped. */
+  group: THREE.Group;
   /** Axis-aligned solids used for movement, bullets and line of sight. */
   solids: THREE.Box3[];
   spawns: THREE.Vector3[];
+  start: THREE.Vector3;
+  bounds: Bounds;
+  sky: number;
 }
 
 export const PLAYER_START = new THREE.Vector3(0, 0, 28);
@@ -38,7 +44,12 @@ function panelTexture(): THREE.CanvasTexture {
     for (let i = 0; i < 2600; i++) {
       const shade = 190 + Math.floor(Math.random() * 55);
       ctx.fillStyle = `rgba(${shade},${shade},${shade},0.35)`;
-      ctx.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 5, 1);
+      ctx.fillRect(
+        Math.random() * 256,
+        Math.random() * 256,
+        1 + Math.random() * 5,
+        1,
+      );
     }
     ctx.strokeStyle = "#6f6f6f";
     ctx.lineWidth = 4;
@@ -78,7 +89,12 @@ function signTexture(title: string, subtitle: string): THREE.CanvasTexture {
 }
 
 /** Scales box UVs by world size so the panel texture tiles instead of stretching. */
-function tiledBox(w: number, h: number, d: number, tile: number): THREE.BoxGeometry {
+function tiledBox(
+  w: number,
+  h: number,
+  d: number,
+  tile: number,
+): THREE.BoxGeometry {
   const geometry = new THREE.BoxGeometry(w, h, d);
   const uv = geometry.attributes.uv;
   // BoxGeometry face order: +x, -x, +y, -y, +z, -z (four vertices each).
@@ -98,13 +114,16 @@ function tiledBox(w: number, h: number, d: number, tile: number): THREE.BoxGeome
   return geometry;
 }
 
-export function buildLevel(scene: THREE.Scene): Level {
+export function buildArena(): Level {
+  const scene = new THREE.Group();
   const solids: THREE.Box3[] = [];
   const panel = panelTexture();
 
   // Lambert shading is far cheaper per pixel than the physically based material.
-  const mat = (color: number) => new THREE.MeshLambertMaterial({ color, map: panel });
-  const glow = (color: number) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  const mat = (color: number) =>
+    new THREE.MeshLambertMaterial({ color, map: panel });
+  const glow = (color: number) =>
+    new THREE.MeshBasicMaterial({ color, toneMapped: false });
 
   const wallRed = mat(0xb3261a);
   const wallDark = mat(0x4a2b28);
@@ -134,7 +153,12 @@ export function buildLevel(scene: THREE.Scene): Level {
     mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
     scene.add(mesh);
     if (solid) {
-      solids.push(new THREE.Box3(new THREE.Vector3(x, y, z), new THREE.Vector3(x + w, y + h, z + d)));
+      solids.push(
+        new THREE.Box3(
+          new THREE.Vector3(x, y, z),
+          new THREE.Vector3(x + w, y + h, z + d),
+        ),
+      );
     }
     return mesh;
   };
@@ -144,11 +168,27 @@ export function buildLevel(scene: THREE.Scene): Level {
   const depth = GATE_Z - BACK_Z;
   box(-HALF_WIDTH - 0.5, -1, BACK_Z - 0.5, width + 1, 1, depth + 0.5, floorMat);
   box(-2.5, -1, 18, 5, 1, 12.5, floorBlue);
-  box(-HALF_WIDTH - 0.5, ARENA_HEIGHT, BACK_Z - 0.5, width + 1, 0.5, depth + 0.5, ceilMat);
+  box(
+    -HALF_WIDTH - 0.5,
+    ARENA_HEIGHT,
+    BACK_Z - 0.5,
+    width + 1,
+    0.5,
+    depth + 0.5,
+    ceilMat,
+  );
   box(-2.5, 3.6, 18.4, 5, 0.5, 12.1, wallBlue);
 
   // Arena shell
-  box(-HALF_WIDTH - 0.5, 0, BACK_Z - 0.5, 0.5, ARENA_HEIGHT, depth + 0.5, wallRed);
+  box(
+    -HALF_WIDTH - 0.5,
+    0,
+    BACK_Z - 0.5,
+    0.5,
+    ARENA_HEIGHT,
+    depth + 0.5,
+    wallRed,
+  );
   box(HALF_WIDTH, 0, BACK_Z - 0.5, 0.5, ARENA_HEIGHT, depth + 0.5, wallRed);
   box(-HALF_WIDTH, 0, BACK_Z - 0.5, width, ARENA_HEIGHT, 0.5, wallRed);
   box(-HALF_WIDTH, 0, 18, HALF_WIDTH - 2, ARENA_HEIGHT, 0.4, wallRed);
@@ -164,7 +204,10 @@ export function buildLevel(scene: THREE.Scene): Level {
   }
 
   // Gate ring between corridor and arena
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.07, 8, 14, Math.PI * 1.5), green);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.85, 0.07, 8, 14, Math.PI * 1.5),
+    green,
+  );
   ring.position.set(0, 1.75, 18.45);
   ring.rotation.z = -Math.PI / 4;
   scene.add(ring);
@@ -185,7 +228,16 @@ export function buildLevel(scene: THREE.Scene): Level {
           [left + 0.25, Math.PI / 4],
           [left + span - 0.25, -Math.PI / 4],
         ]) {
-          const corner = box(cx - 0.45, 2.91, z, 0.9, 0.18, 0.06, trimMat, false);
+          const corner = box(
+            cx - 0.45,
+            2.91,
+            z,
+            0.9,
+            0.18,
+            0.06,
+            trimMat,
+            false,
+          );
           corner.rotation.z = angle;
         }
         const stripZ = z < wallZ ? wallZ - 0.09 : wallZ + 1.07;
@@ -267,8 +319,26 @@ export function buildLevel(scene: THREE.Scene): Level {
   ];
   for (const [cx, cz, w, h, d] of crates) {
     box(cx - w / 2, 0, cz - d / 2, w, h, d, crateMat);
-    box(cx - w / 2 - 0.04, h * 0.62, cz - d / 2 - 0.04, w + 0.08, 0.1, d + 0.08, trimMat, false);
-    box(cx - w / 2 - 0.04, 0, cz - d / 2 - 0.04, w + 0.08, 0.18, d + 0.08, trimMat, false);
+    box(
+      cx - w / 2 - 0.04,
+      h * 0.62,
+      cz - d / 2 - 0.04,
+      w + 0.08,
+      0.1,
+      d + 0.08,
+      trimMat,
+      false,
+    );
+    box(
+      cx - w / 2 - 0.04,
+      0,
+      cz - d / 2 - 0.04,
+      w + 0.08,
+      0.18,
+      d + 0.08,
+      trimMat,
+      false,
+    );
   }
 
   // Barrels: [x, base y, z]
@@ -297,15 +367,27 @@ export function buildLevel(scene: THREE.Scene): Level {
       scene.add(rim);
     }
     solids.push(
-      new THREE.Box3(new THREE.Vector3(x - 0.42, y, z - 0.42), new THREE.Vector3(x + 0.42, y + 1.15, z + 0.42)),
+      new THREE.Box3(
+        new THREE.Vector3(x - 0.42, y, z - 0.42),
+        new THREE.Vector3(x + 0.42, y + 1.15, z + 0.42),
+      ),
     );
   }
 
   // Signs
-  const sign = (title: string, subtitle: string, x: number, y: number, z: number) => {
+  const sign = (
+    title: string,
+    subtitle: string,
+    x: number,
+    y: number,
+    z: number,
+  ) => {
     const mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(3.2, 1.6),
-      new THREE.MeshBasicMaterial({ map: signTexture(title, subtitle), toneMapped: false }),
+      new THREE.MeshBasicMaterial({
+        map: signTexture(title, subtitle),
+        toneMapped: false,
+      }),
     );
     mesh.position.set(x, y, z);
     scene.add(mesh);
@@ -323,7 +405,13 @@ export function buildLevel(scene: THREE.Scene): Level {
   const sun = new THREE.DirectionalLight(0xffe2d0, 0.9);
   sun.position.set(5, 10, 7);
   scene.add(sun);
-  const lamp = (color: number, intensity: number, x: number, y: number, z: number) => {
+  const lamp = (
+    color: number,
+    intensity: number,
+    x: number,
+    y: number,
+    z: number,
+  ) => {
     const light = new THREE.PointLight(color, intensity, 32, 1.6);
     light.position.set(x, y, z);
     scene.add(light);
@@ -380,5 +468,175 @@ export function buildLevel(scene: THREE.Scene): Level {
 
   mergeByMaterial(scene);
 
-  return { solids, spawns };
+  return {
+    group: scene,
+    solids,
+    spawns,
+    start: PLAYER_START.clone(),
+    bounds: {
+      minX: -HALF_WIDTH,
+      minZ: BACK_Z,
+      width: HALF_WIDTH * 2,
+      depth: 64,
+    },
+    sky: 0x120a0c,
+  };
+}
+
+/** Half the side of the free roam district. */
+const CITY = 44;
+
+/**
+ * An open district for free roam: stacked rooftops to climb, gaps to leap,
+ * low walls to vault and long walls to run along.
+ */
+export function buildDistrict(): Level {
+  const group = new THREE.Group();
+  const solids: THREE.Box3[] = [];
+  const panel = panelTexture();
+  const mat = (color: number) =>
+    new THREE.MeshLambertMaterial({ color, map: panel });
+  const glow = (color: number) =>
+    new THREE.MeshBasicMaterial({ color, toneMapped: false });
+
+  const ground = mat(0x4a4650);
+  const boundary = mat(0x2e3450);
+  const low = mat(0x8a5a44);
+  const mid = mat(0x6a5f72);
+  const tall = mat(0x3f5570);
+  const runner = mat(0xb3361f);
+  const cover = mat(0x6d6258);
+  const trimMat = mat(0x221c22);
+  const orange = glow(0xff7a1f);
+  const cyan = glow(0x39e6d8);
+
+  const box = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    material: THREE.Material,
+    solid = true,
+  ) => {
+    const mesh = new THREE.Mesh(tiledBox(w, h, d, 2.5), material);
+    mesh.position.set(x + w / 2, y + h / 2, z + d / 2);
+    group.add(mesh);
+    if (solid) {
+      solids.push(
+        new THREE.Box3(
+          new THREE.Vector3(x, y, z),
+          new THREE.Vector3(x + w, y + h, z + d),
+        ),
+      );
+    }
+  };
+
+  /** A flat-roofed block with a lit edge, given by its centre. */
+  const block = (
+    cx: number,
+    cz: number,
+    w: number,
+    d: number,
+    h: number,
+    material: THREE.Material,
+  ) => {
+    box(cx - w / 2, 0, cz - d / 2, w, h, d, material);
+    const light = h > 3 ? cyan : orange;
+    for (const z of [cz - d / 2 - 0.03, cz + d / 2 - 0.01])
+      box(cx - w / 2, h - 0.14, z, w, 0.08, 0.04, light, false);
+    for (const x of [cx - w / 2 - 0.03, cx + w / 2 - 0.01])
+      box(x, h - 0.14, cz - d / 2, 0.04, 0.08, d, light, false);
+  };
+
+  box(-CITY - 1, -1, -CITY - 1, CITY * 2 + 2, 1, CITY * 2 + 2, ground);
+  box(-CITY - 1, 0, -CITY - 1, CITY * 2 + 2, 12, 1, boundary);
+  box(-CITY - 1, 0, CITY, CITY * 2 + 2, 12, 1, boundary);
+  box(-CITY - 1, 0, -CITY, 1, 12, CITY * 2, boundary);
+  box(CITY, 0, -CITY, 1, 12, CITY * 2, boundary);
+
+  // Four quarters, each a staircase of roofs: 1.2 m, 3.2 m, then 5.4 m.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      block(sx * 13, sz * 11, 3, 3, 1.2, low);
+      block(sx * 18, sz * 14, 7, 8, 3.2, mid);
+      // A leap of two metres to the next roof.
+      block(sx * 27.5, sz * 14, 8, 8, 3.2, mid);
+      block(sx * 29, sz * 22, 6, 8, 5.4, tall);
+      block(sx * 29, sz * 33, 6, 10, 5.4, tall);
+      block(sx * 22, sz * 33, 4, 4, 3.2, mid);
+      block(sx * 16, sz * 33, 4, 4, 1.2, low);
+      block(sx * 38, sz * 6, 5, 5, 2.4, cover);
+      block(sx * 38, sz * 27, 4, 4, 1.2, low);
+      // Low walls to vault and crates for cover.
+      block(sx * 9, sz * 22, 7, 0.6, 1.1, cover);
+      block(sx * 20, sz * 3, 0.6, 6, 1.1, cover);
+      block(sx * 9, sz * 34, 2.4, 2.4, 2.2, cover);
+      block(sx * 33, sz * 2.5, 2, 2, 1.1, cover);
+      block(sx * 6, sz * 6, 2, 2, 1.1, cover);
+    }
+  }
+
+  // The central tower, climbed from two sides.
+  block(0, 0, 7, 7, 4.6, tall);
+  block(-4.6, 0, 2.2, 3, 2.3, mid);
+  block(4.6, 0, 2.2, 3, 2.3, mid);
+
+  // Long walls for wall running.
+  for (const sz of [-1, 1]) {
+    box(-7, 0, sz * 16 - 0.4, 14, 5, 0.8, runner);
+    box(-7, 3, sz * 16 - 0.43, 14, 0.07, 0.86, orange, false);
+  }
+  for (const sx of [-1, 1]) {
+    box(sx * 25 - 0.4, 0, -6, 0.8, 5, 12, runner);
+    box(sx * 25 - 0.43, 3, -6, 0.86, 0.07, 12, orange, false);
+  }
+
+  // Painted lanes so speed is easy to judge.
+  for (let at = -CITY + 4; at < CITY - 2; at += 4) {
+    box(-0.08, 0.005, at, 0.16, 0.01, 1.6, cyan, false);
+    box(at, 0.005, -0.08, 1.6, 0.01, 0.16, cyan, false);
+  }
+  for (const sx of [-1, 1])
+    box(sx * 12 - 0.1, 0.004, -CITY, 0.2, 0.01, CITY * 2, trimMat, false);
+
+  group.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2630, 1.9));
+  const sun = new THREE.DirectionalLight(0xffd2a8, 1.6);
+  sun.position.set(14, 22, 8);
+  group.add(sun);
+
+  const spawns: THREE.Vector3[] = [];
+  for (const x of [-40, -33, -22, -13, 0, 13, 22, 33, 40]) {
+    for (const z of [-40, -28, -19, -9, 9, 19, 28, 40])
+      spawns.push(new THREE.Vector3(x, 0, z));
+  }
+  // Rooftop positions for marksmen and ambushes.
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      spawns.push(
+        new THREE.Vector3(sx * 29, 5.4, sz * 33),
+        new THREE.Vector3(sx * 27.5, 3.2, sz * 14),
+      );
+    }
+  }
+
+  mergeByMaterial(group);
+
+  const open = spawns.filter((spawn) => {
+    const room = new THREE.Box3(
+      new THREE.Vector3(spawn.x - 0.4, spawn.y + 0.05, spawn.z - 0.4),
+      new THREE.Vector3(spawn.x + 0.4, spawn.y + 1.8, spawn.z + 0.4),
+    );
+    return !solids.some((solid) => solid.intersectsBox(room));
+  });
+
+  return {
+    group,
+    solids,
+    spawns: open,
+    start: new THREE.Vector3(0, 0, 40),
+    bounds: { minX: -CITY, minZ: -CITY, width: CITY * 2, depth: CITY * 2 },
+    sky: 0x2a2338,
+  };
 }

@@ -1,6 +1,12 @@
 import type { HitZone } from "./config";
 
-export type WeaponId = "rifle" | "smg" | "shotgun" | "sniper" | "pistol";
+export type WeaponId =
+  | "rifle"
+  | "smg"
+  | "shotgun"
+  | "sniper"
+  | "pistol"
+  | "minigun";
 
 export interface WeaponSpec {
   id: WeaponId;
@@ -34,6 +40,12 @@ export interface WeaponSpec {
   scope?: boolean;
   /** Movement speed multiplier. */
   mobility: number;
+  /** Seconds the barrels take to come up to speed before it fires. */
+  spinUp?: number;
+  /** First sector it can be used in; from the start when unset. */
+  sector?: number;
+  /** Spare magazines carried in free roam, when not the usual number. */
+  reserveMags?: number;
 }
 
 export const WEAPONS: Record<WeaponId, WeaponSpec> = {
@@ -56,7 +68,10 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     bloom: 0.0042,
     maxBloom: 0.028,
     // Straight up first, then drifting right and back left.
-    recoil: (shot) => [shot < 8 ? 0.007 + shot * 0.0008 : 0.0022, shot < 8 ? 0.0006 : shot < 18 ? -0.0055 : 0.0055],
+    recoil: (shot) => [
+      shot < 8 ? 0.007 + shot * 0.0008 : 0.0022,
+      shot < 8 ? 0.0006 : shot < 18 ? -0.0055 : 0.0055,
+    ],
     adsFov: 52,
     mobility: 1,
   },
@@ -78,7 +93,10 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     moveSpread: 0.0025,
     bloom: 0.0026,
     maxBloom: 0.03,
-    recoil: (shot) => [shot < 10 ? 0.0048 : 0.0018, Math.sin(shot * 0.55) * 0.0032],
+    recoil: (shot) => [
+      shot < 10 ? 0.0048 : 0.0018,
+      Math.sin(shot * 0.55) * 0.0032,
+    ],
     adsFov: 60,
     mobility: 1.08,
   },
@@ -151,12 +169,55 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     adsFov: 60,
     mobility: 1.1,
   },
+  minigun: {
+    id: "minigun",
+    name: "MINIGUN",
+    short: "Minigun",
+    mag: 150,
+    interval: 0.045,
+    reload: 4.2,
+    auto: true,
+    pellets: 1,
+    damage: { head: 70, body: 18, legs: 14 },
+    falloff: { start: 14, range: 50, floor: 0.6 },
+    muzzleVelocity: 420,
+    spread: 0.011,
+    pelletSpread: 0,
+    adsSpread: 0.65,
+    moveSpread: 0.006,
+    bloom: 0.0008,
+    maxBloom: 0.018,
+    // A steady shove upward that wanders from side to side.
+    recoil: (shot) => [
+      shot < 12 ? 0.0032 : 0.0012,
+      Math.sin(shot * 0.3) * 0.0018,
+    ],
+    adsFov: 62,
+    mobility: 0.72,
+    spinUp: 0.6,
+    sector: 3,
+    reserveMags: 2,
+  },
 };
 
 /** Order of the number keys. */
-export const LOADOUT: WeaponId[] = ["rifle", "smg", "shotgun", "sniper", "pistol"];
+export const LOADOUT: WeaponId[] = [
+  "rifle",
+  "smg",
+  "shotgun",
+  "sniper",
+  "pistol",
+  "minigun",
+];
+
+/** The weapons available in a sector. */
+export const loadoutFor = (sector: number) =>
+  LOADOUT.filter((id) => (WEAPONS[id].sector ?? 1) <= sector);
 
 export function damageAt(spec: WeaponSpec, zone: HitZone, distance: number) {
   const { start, range, floor } = spec.falloff;
-  return spec.damage[zone] * Math.min(1, Math.max(floor, 1 - (distance - start) / range));
+  return (
+    spec.damage[zone] *
+    Math.min(1, Math.max(floor, 1 - (distance - start) / range))
+  );
 }

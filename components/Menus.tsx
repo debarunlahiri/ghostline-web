@@ -1,13 +1,51 @@
-import { DIFFICULTY, DURATIONS, type Difficulty, type HudState, type Settings } from "@/game/config";
+import {
+  DIFFICULTY,
+  DURATIONS,
+  QUALITY,
+  type Quality,
+  type Difficulty,
+  type HudState,
+  type Mode,
+  type Settings,
+} from "@/game/config";
+import Controls from "./Controls";
+
+const MODES: Record<Mode, string> = {
+  freeroam: "Free roam",
+  timed: "Timed session",
+};
+
+const formatClock = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
 interface SettingsProps {
   settings: Settings;
   onChange: (settings: Settings) => void;
 }
 
-function SettingsPanel({ settings, onChange, lockDifficulty }: SettingsProps & { lockDifficulty?: boolean }) {
+function SettingsPanel({
+  settings,
+  onChange,
+  lockDifficulty,
+}: SettingsProps & { lockDifficulty?: boolean }) {
   return (
     <div className="settings">
+      {!lockDifficulty && (
+        <div className="row">
+          <span>Mode</span>
+          <div className="choices">
+            {(Object.keys(MODES) as Mode[]).map((mode) => (
+              <button
+                key={mode}
+                className={settings.mode === mode ? "selected" : ""}
+                onClick={() => onChange({ ...settings, mode })}
+              >
+                {MODES[mode]}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {!lockDifficulty && (
         <div className="row">
           <span>Difficulty</span>
@@ -24,7 +62,7 @@ function SettingsPanel({ settings, onChange, lockDifficulty }: SettingsProps & {
           </div>
         </div>
       )}
-      {!lockDifficulty && (
+      {!lockDifficulty && settings.mode === "timed" && (
         <div className="row">
           <span>Session length</span>
           <div className="choices">
@@ -40,6 +78,20 @@ function SettingsPanel({ settings, onChange, lockDifficulty }: SettingsProps & {
           </div>
         </div>
       )}
+      <div className="row">
+        <span>Graphics</span>
+        <div className="choices">
+          {(Object.keys(QUALITY) as Quality[]).map((quality) => (
+            <button
+              key={quality}
+              className={settings.quality === quality ? "selected" : ""}
+              onClick={() => onChange({ ...settings, quality })}
+            >
+              {QUALITY[quality].label}
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="row">
         <span>Sensitivity {settings.sensitivity.toFixed(2)}</span>
         <input
@@ -48,7 +100,9 @@ function SettingsPanel({ settings, onChange, lockDifficulty }: SettingsProps & {
           max={3}
           step={0.05}
           value={settings.sensitivity}
-          onChange={(event) => onChange({ ...settings, sensitivity: Number(event.target.value) })}
+          onChange={(event) =>
+            onChange({ ...settings, sensitivity: Number(event.target.value) })
+          }
         />
       </label>
       <label className="row">
@@ -59,7 +113,9 @@ function SettingsPanel({ settings, onChange, lockDifficulty }: SettingsProps & {
           max={1}
           step={0.05}
           value={settings.volume}
-          onChange={(event) => onChange({ ...settings, volume: Number(event.target.value) })}
+          onChange={(event) =>
+            onChange({ ...settings, volume: Number(event.target.value) })
+          }
         />
       </label>
       <label className="row">
@@ -67,10 +123,30 @@ function SettingsPanel({ settings, onChange, lockDifficulty }: SettingsProps & {
         <input
           type="color"
           value={settings.crosshair}
-          onChange={(event) => onChange({ ...settings, crosshair: event.target.value })}
+          onChange={(event) =>
+            onChange({ ...settings, crosshair: event.target.value })
+          }
         />
       </label>
     </div>
+  );
+}
+
+const LINKS = [
+  ["GitHub", "https://github.com/debarunlahiri/"],
+  ["LinkedIn", "https://www.linkedin.com/in/debarun-lahiri-a67875126/"],
+];
+
+function Credits() {
+  return (
+    <footer className="credits">
+      <span>Developed by Debarun Lahiri</span>
+      {LINKS.map(([label, url]) => (
+        <a key={label} href={url} target="_blank" rel="noopener noreferrer">
+          {label}
+        </a>
+      ))}
+    </footer>
   );
 }
 
@@ -85,7 +161,9 @@ export function MainMenu({
     <div className="screen">
       <h1>GHOSTLINE</h1>
       <p className="tagline">
-        {settings.duration / 60} minute session. Clear the training bay with any of five weapons.
+        {settings.mode === "freeroam"
+          ? "Roam the district and survive. Every sector you clear brings tougher enemies."
+          : `${settings.duration / 60} minute session in the training bay. Clear sectors before time runs out.`}
       </p>
       {error ? <p className="error">{error}</p> : null}
       <SettingsPanel settings={settings} onChange={onChange} />
@@ -93,10 +171,8 @@ export function MainMenu({
         Start session
       </button>
       <p className="best">Best score: {best}</p>
-      <p className="controls">
-        WASD move · Shift sprint · Ctrl walk · C crouch, or slide while sprinting · Q/E lean · Space jump · Left click fire · Right click aim · R reload · 1–5 or wheel
-        switch · X last weapon · Y restart · Esc pause
-      </p>
+      <Controls />
+      <Credits />
     </div>
   );
 }
@@ -107,7 +183,11 @@ export function PauseScreen({
   onResume,
   onRestart,
   onQuit,
-}: SettingsProps & { onResume: () => void; onRestart: () => void; onQuit: () => void }) {
+}: SettingsProps & {
+  onResume: () => void;
+  onRestart: () => void;
+  onQuit: () => void;
+}) {
   return (
     <div className="screen paused" onClick={onResume}>
       <h2>PAUSED</h2>
@@ -139,8 +219,11 @@ export function Results({
   onQuit: () => void;
 }) {
   const accuracy = hud.shots ? Math.round((hud.hits / hud.shots) * 100) : 0;
-  const headshotRate = hud.hits ? Math.round((hud.headshots / hud.hits) * 100) : 0;
+  const headshotRate = hud.hits
+    ? Math.round((hud.headshots / hud.hits) * 100)
+    : 0;
   const stats = [
+    ["Sector", hud.sector],
     ["Kills", hud.kills],
     ["Accuracy", `${accuracy}%`],
     ["Headshot rate", `${headshotRate}%`],
@@ -150,6 +233,9 @@ export function Results({
   return (
     <div className="screen">
       <h2>{hud.health === 0 ? "YOU WENT DOWN" : "SESSION COMPLETE"}</h2>
+      {hud.mode === "freeroam" && (
+        <p className="tagline">Survived {formatClock(hud.elapsed)}</p>
+      )}
       <p className="final">{hud.score}</p>
       {newBest && <p className="new-best">New personal best</p>}
       <dl>
@@ -166,6 +252,7 @@ export function Results({
         </button>
         <button onClick={onQuit}>Main menu</button>
       </div>
+      <Credits />
     </div>
   );
 }

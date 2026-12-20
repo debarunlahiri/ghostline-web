@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { PLAYER_START } from "./level";
+import { findLedge, findWall, type Ledge } from "./parkour";
 
 const RADIUS = 0.35;
 const HEIGHT = 1.8;
@@ -32,10 +32,34 @@ const SLIDE_COOLDOWN = 0.15;
 /** A cancel is ignored this long, so one press cannot start and stop a slide. */
 const SLIDE_CANCEL_AFTER = 0.1;
 const LEAN_DISTANCE = 0.45;
+const STEP_HEIGHT = 0.45;
+/** Wall running: weak gravity, a time limit, and the kick off the wall. */
+const WALL_SECONDS = 1.5;
+const WALL_GRAVITY = 4;
+const WALL_MIN_SPEED = 3.5;
+const WALL_JUMP_OUT = 5.5;
+const WALL_JUMP_UP = 5.8;
+/** Landing faster than HURT costs health unless it is turned into a roll. */
+const ROLL_SPEED = 8;
+const HURT_SPEED = 10.5;
+const ROLL_SECONDS = 0.55;
+const ROLL_WINDOW = 0.4;
+
+export type Traversal = "vault" | "climb" | "roll";
+
+export interface PlayerEvents {
+  step: boolean;
+  /** Impact speed, or 0. */
+  landing: number;
+  slid: boolean;
+  /** A vault, climb or wall jump began. */
+  parkour: boolean;
+  fallDamage: number;
+}
 
 export class Player {
   /** Feet position. */
-  readonly position = PLAYER_START.clone();
+  readonly position = new THREE.Vector3();
   readonly velocity = new THREE.Vector3();
   yaw = 0;
   pitch = 0;
@@ -49,6 +73,24 @@ export class Player {
   sprinting = false;
   /** -1 leaning fully left, 1 fully right. */
   lean = 0;
+  /** A vault, climb or roll in progress, and how far through it is. */
+  traversal: Traversal | null = null;
+  progress = 0;
+  /** -1 wall on the left, 1 on the right, 0 when not wall running. */
+  wall = 0;
+
+  private readonly path = {
+    from: new THREE.Vector3(),
+    to: new THREE.Vector3(),
+    top: 0,
+    time: 0,
+    duration: 1,
+  };
+  private readonly wallNormal = new THREE.Vector3();
+  private readonly spentWall = new THREE.Vector3();
+  private wallTime = 0;
+  private rollWindow = 0;
+  private jumpHeld = false;
 
   private height = HEIGHT;
   private dipVelocity = 0;
@@ -64,10 +106,17 @@ export class Player {
   /** Set by a slide cancel: stand up even though the key is still held. */
   private ignoreCrouch = false;
 
-  reset() {
-    this.position.copy(PLAYER_START);
+  reset(start: THREE.Vector3, yaw = 0) {
+    this.position.copy(start);
     this.velocity.set(0, 0, 0);
-    this.yaw = 0;
+    this.traversal = null;
+    this.progress = 0;
+    this.wall = 0;
+    this.spentWall.set(0, 0, 0);
+    this.wallTime = 0;
+    this.rollWindow = 0;
+    this.jumpHeld = false;
+    this.yaw = yaw;
     this.pitch = 0;
     this.roll = 0;
     this.dip = 0;
@@ -117,7 +166,11 @@ export class Player {
 
   look(dx: number, dy: number, radiansPerPixel: number) {
     this.yaw -= dx * radiansPerPixel;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * radiansPerPixel, -1.5, 1.5);
+    this.pitch = THREE.MathUtils.clamp(
+      this.pitch - dy * radiansPerPixel,
+      -1.5,
+      1.5,
+    );
   }
 
   pressCrouch() {
@@ -132,32 +185,100 @@ export class Player {
     this.jumpBuffer = JUMP_BUFFER;
   }
 
-  /** step: a footstep landed. landing: impact speed, or 0. slid: a slide began. */
   /** canSprint is false while firing or aiming, which drop you out of a sprint. */
-  update(dt: number, keys: Set<string>, solids: THREE.Box3[], mobility: number, canSprint: boolean) {
+  update(
+    dt: number,
+    keys: Set<string>,
+    solids: THREE.Box3[],
+    mobility: number,
+    canSprint: boolean,
+  ): PlayerEvents {
+    const events: PlayerEvents = {
+      step: false,
+      landing: 0,
+      slid: false,
+      parkour: false,
+      fallDamage: 0,
+    };
+    this.rollWindow -= dt;
+    if (this.crouchPressed && !this.grounded) this.rollWindow = ROLL_WINDOW;
+    this.jumpHeld = keys.has("Space");
+    if (this.traversal === "vault" || this.traversal === "climb") {
+      this.traverse(dt);
+      return events;
+    }
     const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
     const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
-    const wish = new THREE.Vector2(-sin * forward + cos * strafe, -cos * forward - sin * strafe).normalize();
+    const wish = new THREE.Vector2(
+      -sin * forward + cos * strafe,
+      -cos * forward - sin * strafe,
+    ).normalize();
 
-    const slid = this.updateSlide(dt, keys, mobility);
-    const wantsCrouch = this.sliding || (keys.has("KeyC") && !this.ignoreCrouch);
+    const rolling = this.traversal === "roll";
+    if (rolling) {
+      this.progress += dt / ROLL_SECONDS;
+      if (this.progress >= 1) {
+        this.traversal = null;
+        this.progress = 0;
+      }
+    }
+    events.slid = this.updateSlide(dt, keys, mobility);
+    const wantsCrouch =
+      this.sliding || (keys.has("KeyC") && !this.ignoreCrouch);
     if (wantsCrouch) this.crouching = true;
-    else if (this.crouching && !this.collides(this.position, HEIGHT, solids)) this.crouching = false;
-    const stance = this.sliding ? SLIDE_HEIGHT : this.crouching ? CROUCH_HEIGHT : HEIGHT;
+    else if (this.crouching && !this.collides(this.position, HEIGHT, solids))
+      this.crouching = false;
+    const stance =
+      this.sliding || rolling
+        ? SLIDE_HEIGHT
+        : this.crouching
+          ? CROUCH_HEIGHT
+          : HEIGHT;
     this.height = THREE.MathUtils.damp(this.height, stance, 14, dt);
     this.updateLean(dt, keys, solids);
 
     const shift = keys.has("ShiftLeft") || keys.has("ShiftRight");
     const slow = keys.has("ControlLeft") || keys.has("ControlRight");
-    this.sprinting = canSprint && shift && !slow && forward > 0 && !this.crouching;
-    let top = this.crouching ? CROUCH_SPEED : slow ? WALK_SPEED : this.sprinting ? SPRINT_SPEED : RUN_SPEED;
+    this.sprinting =
+      canSprint && shift && !slow && forward > 0 && !this.crouching;
+    let top = this.crouching
+      ? CROUCH_SPEED
+      : slow
+        ? WALK_SPEED
+        : this.sprinting
+          ? SPRINT_SPEED
+          : RUN_SPEED;
     top *= mobility * (1 - Math.abs(this.lean) * 0.3);
     if (forward < 0) top *= BACKPEDAL;
 
     this.coyote = this.grounded ? COYOTE_TIME : this.coyote - dt;
     this.jumpBuffer -= dt;
+    // Ledges come first: jump near one, or hold jump in the air, to take it.
+    // Sprinting into something low vaults it without a press.
+    const jumping = this.jumpBuffer > 0 || (!this.grounded && this.jumpHeld);
+    if (
+      forward > 0 &&
+      !this.crouching &&
+      !rolling &&
+      (jumping || (this.sprinting && this.grounded))
+    ) {
+      const ledge = findLedge(this.position, this.yaw, solids);
+      if (ledge && (jumping || ledge.kind === "vault")) {
+        this.startTraversal(ledge);
+        events.parkour = true;
+        return events;
+      }
+    }
+    if (this.jumpBuffer > 0 && this.wall !== 0) {
+      this.velocity.x += this.wallNormal.x * WALL_JUMP_OUT;
+      this.velocity.z += this.wallNormal.z * WALL_JUMP_OUT;
+      this.velocity.y = WALL_JUMP_UP;
+      this.jumpBuffer = 0;
+      this.leaveWall();
+      events.parkour = true;
+    }
     if (this.jumpBuffer > 0 && this.coyote > 0) {
       this.velocity.y = JUMP_SPEED;
       this.grounded = false;
@@ -169,21 +290,26 @@ export class Player {
 
     if (this.sliding) {
       this.glide(dt, wish);
-    } else if (this.grounded) {
+    } else if (this.grounded && !rolling) {
       this.applyFriction(dt);
     }
     if (!this.sliding && (forward !== 0 || strafe !== 0)) {
       // Only speed along the wished direction is limited, so pressing the
       // opposite key brakes harder than letting go (counter-strafing).
       const limit = this.grounded ? top : AIR_SPEED;
-      const missing = limit - (this.velocity.x * wish.x + this.velocity.z * wish.y);
+      const missing =
+        limit - (this.velocity.x * wish.x + this.velocity.z * wish.y);
       if (missing > 0) {
-        const gain = Math.min((this.grounded ? ACCELERATION : AIR_ACCELERATION) * top * dt, missing);
+        const gain = Math.min(
+          (this.grounded ? ACCELERATION : AIR_ACCELERATION) * top * dt,
+          missing,
+        );
         this.velocity.x += wish.x * gain;
         this.velocity.z += wish.y * gain;
       }
     }
-    this.velocity.y -= GRAVITY * dt;
+    this.updateWall(dt, forward, solids);
+    this.velocity.y -= (this.wall !== 0 ? WALL_GRAVITY : GRAVITY) * dt;
 
     const wasAirborne = !this.grounded;
     const fallSpeed = -this.velocity.y;
@@ -192,13 +318,126 @@ export class Player {
     this.grounded = false;
     this.moveAxis("y", this.velocity.y * dt, solids);
 
-    const landing = wasAirborne && this.grounded && fallSpeed > 2.5 ? fallSpeed : 0;
-    if (landing > 0) {
-      this.dipVelocity -= Math.min(landing * 0.2, 1.6);
-      this.velocity.x *= 0.7;
-      this.velocity.z *= 0.7;
+    events.landing =
+      wasAirborne && this.grounded && fallSpeed > 2.5 ? fallSpeed : 0;
+    if (events.landing > 0) {
+      if (fallSpeed > ROLL_SPEED && this.rollWindow > 0) {
+        // A timed roll keeps the momentum and takes no damage.
+        this.traversal = "roll";
+        this.progress = 0;
+      } else {
+        this.dipVelocity -= Math.min(events.landing * 0.2, 1.6);
+        this.velocity.x *= 0.7;
+        this.velocity.z *= 0.7;
+        events.fallDamage = Math.max(0, fallSpeed - HURT_SPEED) * 9;
+      }
     }
-    return { step: this.animate(dt), landing, slid };
+    events.step = this.animate(dt);
+    return events;
+  }
+
+  private startTraversal(ledge: Ledge) {
+    this.endSlide();
+    this.leaveWall();
+    this.traversal = ledge.kind;
+    this.progress = 0;
+    this.jumpBuffer = 0;
+    this.grounded = false;
+    this.lean = 0;
+    const rise = ledge.top - this.position.y;
+    this.path.from.copy(this.position);
+    this.path.to.copy(ledge.end);
+    this.path.top = ledge.top;
+    this.path.time = 0;
+    this.path.duration = ledge.kind === "vault" ? 0.42 : 0.3 + rise * 0.15;
+  }
+
+  private traverse(dt: number) {
+    const path = this.path;
+    path.time += dt;
+    const t = Math.min(1, path.time / path.duration);
+    this.progress = t;
+    const { smoothstep } = THREE.MathUtils;
+    let across: number;
+    let height: number;
+    if (this.traversal === "vault") {
+      across = t;
+      // Rise over the obstacle, then come down the far side.
+      const peak = path.top + 0.12;
+      height =
+        t < 0.5
+          ? path.from.y + (peak - path.from.y) * Math.sin(t * Math.PI)
+          : path.to.y + (peak - path.to.y) * Math.sin(t * Math.PI);
+    } else {
+      // Pull up first, then step forward over the lip.
+      across = smoothstep(t, 0.45, 1);
+      height =
+        path.from.y + (path.to.y - path.from.y) * smoothstep(t, 0.05, 0.75);
+    }
+    this.position.lerpVectors(path.from, path.to, across);
+    this.position.y = height;
+    this.height = THREE.MathUtils.damp(this.height, CROUCH_HEIGHT, 8, dt);
+    this.roll = THREE.MathUtils.damp(
+      this.roll,
+      this.traversal === "vault" ? Math.sin(t * Math.PI) * 0.16 : 0,
+      12,
+      dt,
+    );
+    this.dip = THREE.MathUtils.damp(
+      this.dip,
+      this.traversal === "climb" ? -Math.sin(t * Math.PI) * 0.22 : 0,
+      12,
+      dt,
+    );
+    this.bobAmount = 0;
+    if (t < 1) return;
+
+    const direction = path.to.clone().sub(path.from).setY(0).normalize();
+    const speed = this.traversal === "vault" ? RUN_SPEED : 2;
+    this.velocity.set(direction.x * speed, 0, direction.z * speed);
+    this.position.copy(path.to);
+    this.grounded = this.traversal === "climb";
+    // Stay ducked if the space on top is too low to stand in.
+    this.crouching = false;
+    this.traversal = null;
+    this.progress = 0;
+    this.dipVelocity = 0;
+  }
+
+  /** Starts and keeps a wall run while airborne beside a wall. */
+  private updateWall(dt: number, forward: number, solids: THREE.Box3[]) {
+    if (this.grounded) {
+      this.spentWall.set(0, 0, 0);
+      this.leaveWall();
+      return;
+    }
+    const found =
+      forward > 0 && this.speed > WALL_MIN_SPEED
+        ? findWall(this.position, this.yaw, solids)
+        : null;
+    if (!found) return this.leaveWall();
+    if (this.wall === 0) {
+      // One run per wall until the feet touch ground again.
+      if (found.normal.dot(this.spentWall) > 0.9 || this.velocity.y > 3) return;
+      this.wallTime = 0;
+      this.velocity.y = Math.max(this.velocity.y, 1.6);
+    }
+    this.wallTime += dt;
+    this.wall = found.side;
+    this.wallNormal.copy(found.normal);
+    // Keep the speed running along the wall, not into it.
+    const into =
+      this.velocity.x * found.normal.x + this.velocity.z * found.normal.z;
+    this.velocity.x -= found.normal.x * into;
+    this.velocity.z -= found.normal.z * into;
+    this.velocity.y = Math.max(this.velocity.y, -1.5);
+    if (this.wallTime > WALL_SECONDS) this.leaveWall();
+  }
+
+  private leaveWall() {
+    if (this.wall === 0) return;
+    this.wall = 0;
+    this.spentWall.copy(this.wallNormal);
   }
 
   /** Starts, cancels and finishes slides. Returns true when one begins. */
@@ -216,14 +455,22 @@ export class Player {
         // Cancel: pop straight back up and carry the speed into a run.
         this.endSlide();
         this.ignoreCrouch = true;
-      } else if (this.slideTime > SLIDE_SECONDS || this.speed < CROUCH_SPEED + 0.5 || !this.grounded) {
+      } else if (
+        this.slideTime > SLIDE_SECONDS ||
+        this.speed < CROUCH_SPEED + 0.5 ||
+        !this.grounded
+      ) {
         this.endSlide();
       }
       return false;
     }
 
     // As in most shooters, only a sprint can turn into a slide.
-    const ready = this.sprinting && this.grounded && this.slideCooldown <= 0 && this.speed >= SLIDE_MIN_SPEED;
+    const ready =
+      this.sprinting &&
+      this.grounded &&
+      this.slideCooldown <= 0 &&
+      this.speed >= SLIDE_MIN_SPEED;
     if (!pressed || !ready) return false;
     const boost = Math.max(this.speed, SLIDE_SPEED * mobility) / this.speed;
     this.velocity.x *= boost;
@@ -255,14 +502,24 @@ export class Player {
 
   /** Q and E lean the head out, stopping short of walls. */
   private updateLean(dt: number, keys: Set<string>, solids: THREE.Box3[]) {
-    const wanted = this.sliding || this.sprinting ? 0 : Number(keys.has("KeyE")) - Number(keys.has("KeyQ"));
-    const head = new THREE.Vector3(this.position.x, this.position.y + this.height - 0.15, this.position.z);
+    const wanted =
+      this.sliding || this.sprinting
+        ? 0
+        : Number(keys.has("KeyE")) - Number(keys.has("KeyQ"));
+    const head = new THREE.Vector3(
+      this.position.x,
+      this.position.y + this.height - 0.15,
+      this.position.z,
+    );
     const reach = [1, 0.75, 0.5, 0.25].find((fraction) => {
       const side = wanted * fraction * LEAN_DISTANCE;
       const point = head.clone();
       point.x += Math.cos(this.yaw) * side;
       point.z -= Math.sin(this.yaw) * side;
-      const space = new THREE.Box3().setFromCenterAndSize(point, new THREE.Vector3(0.3, 0.2, 0.3));
+      const space = new THREE.Box3().setFromCenterAndSize(
+        point,
+        new THREE.Vector3(0.3, 0.2, 0.3),
+      );
       return !solids.some((solid) => solid.intersectsBox(space));
     });
     this.lean = THREE.MathUtils.damp(this.lean, wanted * (reach ?? 0), 12, dt);
@@ -273,14 +530,25 @@ export class Player {
     this.dipVelocity += (-this.dip * 170 - this.dipVelocity * 18) * dt;
     this.dip += this.dipVelocity * dt;
 
-    const lateral = this.velocity.x * Math.cos(this.yaw) - this.velocity.z * Math.sin(this.yaw);
-    const tilt = (-lateral / RUN_SPEED) * 0.018 + (this.sliding ? 0.07 : 0);
+    const lateral =
+      this.velocity.x * Math.cos(this.yaw) -
+      this.velocity.z * Math.sin(this.yaw);
+    const tilt =
+      (-lateral / RUN_SPEED) * 0.018 +
+      (this.sliding ? 0.07 : 0) -
+      this.wall * 0.14;
     this.strafeRoll = THREE.MathUtils.damp(this.strafeRoll, tilt, 9, dt);
     this.roll = this.strafeRoll - this.lean * 0.17;
 
     const speed = this.speed;
-    const moving = this.grounded && !this.sliding && speed > 0.4;
-    this.bobAmount = THREE.MathUtils.damp(this.bobAmount, moving ? Math.min(speed / RUN_SPEED, 1.35) : 0, 8, dt);
+    const moving =
+      (this.grounded || this.wall !== 0) && !this.sliding && speed > 0.4;
+    this.bobAmount = THREE.MathUtils.damp(
+      this.bobAmount,
+      moving ? Math.min(speed / RUN_SPEED, 1.35) : 0,
+      8,
+      dt,
+    );
     if (!moving) return false;
     const previous = Math.floor(this.stride / Math.PI);
     this.stride += (speed * dt * Math.PI) / 1.9;
@@ -291,29 +559,62 @@ export class Player {
   private applyFriction(dt: number) {
     const speed = this.speed;
     if (speed === 0) return;
-    const scale = Math.max(0, speed - Math.max(speed, STOP_SPEED) * FRICTION * dt) / speed;
+    const scale =
+      Math.max(0, speed - Math.max(speed, STOP_SPEED) * FRICTION * dt) / speed;
     this.velocity.x *= scale;
     this.velocity.z *= scale;
   }
 
   private bounds(position: THREE.Vector3, height: number) {
     return new THREE.Box3(
-      new THREE.Vector3(position.x - RADIUS, position.y + 0.00001, position.z - RADIUS),
-      new THREE.Vector3(position.x + RADIUS, position.y + height, position.z + RADIUS),
+      new THREE.Vector3(
+        position.x - RADIUS,
+        position.y + 0.00001,
+        position.z - RADIUS,
+      ),
+      new THREE.Vector3(
+        position.x + RADIUS,
+        position.y + height,
+        position.z + RADIUS,
+      ),
     );
   }
 
-  private collides(position: THREE.Vector3, height: number, solids: THREE.Box3[]) {
+  private collides(
+    position: THREE.Vector3,
+    height: number,
+    solids: THREE.Box3[],
+  ) {
     const body = this.bounds(position, height);
     return solids.some((solid) => solid.intersectsBox(body));
   }
 
-  private moveAxis(axis: "x" | "y" | "z", amount: number, solids: THREE.Box3[]) {
+  private moveAxis(
+    axis: "x" | "y" | "z",
+    amount: number,
+    solids: THREE.Box3[],
+  ) {
     if (amount === 0) return;
     this.position[axis] += amount;
     const height = this.crouching ? CROUCH_HEIGHT : HEIGHT;
     for (const solid of solids) {
       if (!solid.intersectsBox(this.bounds(this.position, height))) continue;
+      // Kerbs and stairs are walked up, not bumped into.
+      const rise = solid.max.y - this.position.y;
+      if (
+        axis !== "y" &&
+        this.velocity.y <= 0 &&
+        rise > 0 &&
+        rise <= STEP_HEIGHT
+      ) {
+        const raised = this.position.clone().setY(solid.max.y);
+        if (!this.collides(raised, height, solids)) {
+          this.position.y = solid.max.y;
+          // The camera catches up smoothly.
+          this.dip -= rise;
+          continue;
+        }
+      }
       if (axis === "y") {
         if (amount < 0) {
           this.position.y = solid.max.y;
@@ -323,7 +624,9 @@ export class Player {
         }
       } else {
         this.position[axis] =
-          amount > 0 ? solid.min[axis] - RADIUS - 0.001 : solid.max[axis] + RADIUS + 0.001;
+          amount > 0
+            ? solid.min[axis] - RADIUS - 0.001
+            : solid.max[axis] + RADIUS + 0.001;
       }
       this.velocity[axis] = 0;
     }

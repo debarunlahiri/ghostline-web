@@ -18,7 +18,9 @@ export function mergeByMaterial(parent: THREE.Object3D) {
     const geometries = meshes.map((mesh) => {
       mesh.updateMatrix();
       originals.add(mesh.geometry);
-      const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      const geometry = mesh.geometry.index
+        ? mesh.geometry.toNonIndexed()
+        : mesh.geometry.clone();
       return geometry.applyMatrix4(mesh.matrix);
     });
     parent.remove(...meshes);
