@@ -19,6 +19,17 @@ Imports may use the `@/` alias for the project root. This Next.js version differ
 from older ones, so read the guides in `node_modules/next/dist/docs/` before
 changing framework code.
 
+## Project layout
+
+| Folder | Holds |
+| --- | --- |
+| `app/` | The single page, root layout and all styles (`globals.css`) |
+| `components/` | React menus, HUD and controls list |
+| `game/` | The game itself, plain TypeScript and three.js (see [Architecture](architecture.md)) |
+| `docs/` | These guides |
+
+There are no API routes, environment variables or asset files.
+
 ## Checking a change
 
 There is no automated test suite. Run the type check and a build:

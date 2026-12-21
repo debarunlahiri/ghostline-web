@@ -39,6 +39,15 @@ Mode, difficulty and session length are chosen on the main menu. Graphics,
 sensitivity (0.2 to 3), volume and crosshair colour can also be changed while
 paused.
 
+The mode, difficulty and session length cannot be changed during a round. The
+pause screen offers Restart and Main menu.
+
+## Results
+
+A round ends on a results screen showing your score, the sector reached, kills,
+accuracy, headshot rate and your best score. Free roam also shows how long you
+survived. A new personal best is called out. Press Y to play again.
+
 ## Movement
 
 | Action | Speed or limit |

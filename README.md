@@ -27,6 +27,8 @@ npm run dev
 Open http://localhost:3000. Use a desktop browser with WebGL, a mouse and a
 keyboard.
 
+Project layout and tuning are in [Development and tuning](docs/development.md).
+
 Other commands:
 
 | Command | Does |
