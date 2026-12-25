@@ -129,9 +129,10 @@ group. Besides Quality, its Graphics and Display tabs have:
 ## Saved data
 
 Settings and best scores are kept in the browser's `localStorage`. Best scores
-are separate for each mode, difficulty and session length. Nothing is sent to a
-server unless you share a result: the shared link carries your score and stats
-so the site can draw the card.
+are separate for each mode, difficulty and session length. Settings and best
+scores stay in your browser. When hosted on Vercel, page views are counted with
+Vercel Analytics. A shared link carries your score and stats so the site can
+draw the card.
 
 ## Credits
 

@@ -44,6 +44,9 @@ configuration.
 - The songs in `public/` are served to anyone who visits. Only publish music you
   have permission to share.
 
+Page views are counted by `<Analytics />` in `app/layout.tsx`. Turn on Analytics
+in the Vercel project to see them.
+
 ## Releasing
 
 Set the new version with `npm version`, then describe it in `CHANGELOG.md` and
