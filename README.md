@@ -2,8 +2,9 @@
 
 A first-person arena shooter with parkour that runs in the browser, built with
 Next.js (App Router), React and three.js. All art is procedural geometry and all
-sound is synthesised in the browser. The only assets are optional songs of
-your own, for [sector 10 and the finale](docs/gameplay.md).
+sound effects are synthesised in the browser. The only asset files are the songs
+for [sector 10 and the finale](docs/gameplay.md#songs), and the game runs
+without them.
 
 What changed in each version is in the [changelog](CHANGELOG.md) and under
 **Patch notes** on the main menu.
@@ -29,7 +30,11 @@ npm run dev
 ```
 
 Open http://localhost:3000. Use a desktop browser with WebGL, a mouse and a
-keyboard.
+keyboard, on macOS, Windows or Linux. There are no touch controls, so phones and
+tablets cannot play.
+
+Putting it online is covered in
+[Deploying](docs/development.md#deploying).
 
 Project layout and tuning are in [Development and tuning](docs/development.md).
 
@@ -53,6 +58,9 @@ you go down.
 Both modes are split into sectors. Clearing a sector's kills restocks you and
 starts a harder one. Chaining kills builds a score multiplier. Health does not
 come back on its own: each kill returns 25, and clearing a sector restores it.
+
+Sector 9 is a juggernaut boss fight. In sector 10 you wear the suit yourself,
+and clearing it ends the round with a light show and a result you can share.
 
 Bullets have travel time, drop and range falloff. You are most accurate standing
 still, so counter-strafe before firing.
@@ -104,7 +112,7 @@ in the browser.
 Graphics is set to **Auto** by default, which lowers the resolution while frames
 are slow and raises it again when there is room. **Low** renders at a reduced
 resolution and fields at most six enemies at once. **High** renders sharper. The
-view and HUD adapt to the window size.
+menus and HUD adapt to the window size, down to small and short windows.
 
 The **Settings** dialog, on the menu and pause screen, has a tab for each
 group. Besides Quality, its Graphics and Display tabs have:
@@ -122,7 +130,8 @@ group. Besides Quality, its Graphics and Display tabs have:
 
 Settings and best scores are kept in the browser's `localStorage`. Best scores
 are separate for each mode, difficulty and session length. Nothing is sent to a
-server.
+server unless you share a result: the shared link carries your score and stats
+so the site can draw the card.
 
 ## Credits
 

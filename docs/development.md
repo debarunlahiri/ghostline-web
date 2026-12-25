@@ -23,12 +23,31 @@ changing framework code.
 
 | Folder | Holds |
 | --- | --- |
-| `app/` | The single page, root layout and styles (`globals.css` imports `styles/`) |
+| `app/` | The game page, the `/share` page and card, root layout and styles (`globals.css` imports `styles/`) |
 | `components/` | React menus, HUD and controls list |
+| `public/` | The songs |
 | `game/` | The game itself, plain TypeScript and three.js (see [Architecture](architecture.md)) |
 | `docs/` | These guides |
 
-There are no API routes, environment variables or asset files.
+`/share/card` is the only server route. It draws the result card as a picture.
+`next.config.mjs` stops `next dev` writing `AGENTS.md` into the project.
+
+## Deploying
+
+The project is a standard Next.js app, so hosts such as Vercel need no extra
+configuration.
+
+- `NEXT_PUBLIC_SITE_URL` (optional) is the public address used in share links.
+  Without it, the address the page is served from is used.
+- `WEBSITE` in `components/ShareDialog.tsx` is the address named in posts made
+  from your own computer. Change it, and add its DNS record, to match your site.
+- The songs in `public/` are served to anyone who visits. Only publish music you
+  have permission to share.
+
+## Releasing
+
+Set the new version with `npm version`, then describe it in `CHANGELOG.md` and
+`game/patch-notes.ts`. The menu shows the version and these notes.
 
 ## Checking a change
 
@@ -47,7 +66,9 @@ Then play it. Worth covering after a gameplay change:
 - Both modes, from the menu to the results screen
 - Pause, resume and Y to restart
 - A sector change (sector 3 also unlocks the minigun)
-- Low graphics, and a narrow window
+- Low graphics, and a narrow or short window
+- Sector 10, the finale and sharing
+- Windows or Linux keys (walk is on B there)
 
 ## Where to change things
 
@@ -61,7 +82,12 @@ Then play it. Worth covering after a gameplay change:
 | Break length, combo, pickups | `game/director.ts` |
 | Movement speeds, slide, wall run, fall damage | Constants at the top of `game/player.ts` |
 | Vault and climb heights | `game/parkour.ts` (and `CLIMB` in `game/nav.ts` for enemies) |
-| Scoring bonuses, drops, melee, spawning | `game/Game.ts` |
+| Scoring bonuses, drops | `game/session/scoring.ts`, `game/session/state.ts` |
+| Melee, grenades, the suit's slam | `game/session/combat.ts` |
+| Spawning, the horde, the dancers | `game/session/enemies.ts` |
+| Finale timing and order | `game/Game.ts`, `game/audio/finale.ts` |
+| Lights and fireworks | `game/glow.ts`, `game/disco.ts`, `game/fireworks.ts` |
+| Result card | `game/share-card.ts` and `app/share/card/route.tsx`; keep them alike. Shared shapes are in `game/card-art.ts` |
 | Grenade fuse and radius | `game/grenades.ts` |
 | Maps | `buildArena`, `buildDistrict` in `game/level/` |
 | Sounds | `buildBank` in `game/audio/bank.ts` |
@@ -93,8 +119,8 @@ Set `sector` to unlock it later.
 
 ### A control
 
-1. Handle it in `Game.bindInput`.
-2. Add its key code to `BLOCKED_KEYS` so the browser does not act on it.
+1. Add the action and its default key to `game/controls.ts`.
+2. Handle it in `press` and `release` in `game/session/input.ts`.
 3. List it in `components/Controls.tsx` and the README.
 
 ## Things to keep in mind

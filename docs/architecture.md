@@ -13,6 +13,7 @@ app/page.tsx
   └─ components/GhostlineGame.tsx   owns a Game, holds settings and best scores
        ├─ Hud.tsx                   reads HudState
        ├─ Menus.tsx + Controls.tsx  main menu, pause, results
+       ├─ SettingsDialog, PatchNotes, ShareDialog
        └─ <div class="stage">       Game appends its canvas here
                  │
                  ▼
@@ -72,6 +73,14 @@ skips the weapon pass and the HUD draws the scope.
 | `game/arsenal.ts` | Player weapon stats, loadout, damage falloff |
 | `game/enemies.ts` | Enemy guns, types, sector scaling, third-person gun models |
 | `game/director.ts` | `Director` (sectors and combo) and `Pickups` |
+| `game/controls.ts` | Actions, default keys and saved bindings |
+| `game/patch-notes.ts` | Notes shown from the menu |
+
+### The round
+
+`Game` is the top of a chain of classes in `game/session/`, each adding one
+concern to the one before: `state`, `display`, `scoring`, `gunplay`, `combat`,
+`enemies`, `input`.
 
 ### World
 
@@ -106,7 +115,10 @@ and then cached.
 | `game/grenades.ts` | Bouncing fused grenades |
 | `game/effects.ts` | Tracers, sparks, dust, holes, casings |
 | `game/weapon/` | First-person weapon models and animation |
-| `game/audio/` | Synthesised sounds |
+| `game/audio/` | Synthesised sounds, and the fight and finale songs |
+| `game/glow.ts`, `disco.ts`, `fireworks.ts` | The sector-clear sweep and the finale show |
+| `game/share-card.ts`, `card-art.ts` | The result card drawn in the browser |
+| `app/share/` | The page and picture behind a shared link |
 
 ## Enemy AI
 
@@ -162,8 +174,9 @@ sit on the output. Distant enemy shots and explosions are quieter and duller.
 
 Input is read only while the canvas holds pointer lock, except Y (restart) and F
 (resume). Raw mouse movement is requested where the browser supports it. Ctrl+W
-cannot be blocked on Windows and Linux, so the page asks before closing during a
-round.
+cannot be blocked on Windows and Linux, so walk defaults to B there and the page
+asks before closing during a round. Alt and Ctrl shortcuts are suppressed while
+the pointer is locked, and held keys are released when the window loses focus.
 
 ## Persistence
 
@@ -173,6 +186,7 @@ round.
 | `ghostline.best.<difficulty>` | Best 1 minute score |
 | `ghostline.best.<difficulty>.<seconds>` | Best score for other lengths |
 | `ghostline.best.<difficulty>.freeroam` | Best free roam score |
+| `ghostline.songs` | Sector 10 songs not yet played, and the last one |
 
 Storage errors are ignored, so the game still works when storage is blocked.
 Saved settings from older versions are merged over the defaults.

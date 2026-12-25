@@ -45,7 +45,7 @@ is in the Settings dialog, which also opens from the pause screen. Its tabs are:
 | Mouse | Sensitivity (0.2 to 3), aiming sensitivity, invert vertical |
 | Controls | Key and mouse button bindings |
 | Crosshair | Colour, size, centre dot |
-| Audio | Volume |
+| Audio | Volume, music volume |
 
 Each tab can be reset to its defaults.
 
@@ -251,26 +251,33 @@ throw becomes three, and melee slams everything within a few metres, every 3 s.
 You cannot sprint, go prone or change weapon. Up to 22 enemies come at you at once
 (12 on Low quality). Clear 60 to take it off.
 
-Sector 10 has its own songs, up to four, at `public/sector10/1.mp3` to
-`4.mp3`. Each visit plays one of them once, shuffled, and none repeats until all
-have been heard.
-
 When the last enemy falls, the title card holds for a few seconds, the fight
 song fades and the view dips to black. Clearing sector 10 sets off a 36 second show: lights and fireworks on the beat
 of a song, a band of light sweeping from side to side and disco beams swinging
 overhead. A crowd of enemies dances to it around you: moonwalking, breakdancing,
 spinning on their heads, flossing and doing the robot. That wins the round. A congratulations screen follows, where you can
 share your result or go back to the main menu.
-Sharing draws a card with your score and stats, to copy, download or post to X,
-WhatsApp or LinkedIn.
+Sharing draws a card with your score and stats, lit by spotlights and
+fireworks. See [Sharing](#sharing).
 
-Once the game is online, one click opens the site with your message and a link
-to `/share`, which shows the card under the post by itself. When playing on your
-own computer there is no link to give; set `NEXT_PUBLIC_SITE_URL` to the public
-address if you have one.
+### Sharing
 
-The song is at `public/finale.mp3`. To use another, replace it and adjust its
-tempo in `game/audio/finale.ts`. Without one the show runs silently.
+The share window can copy or download the card, and post to X, WhatsApp,
+LinkedIn or Facebook. Where the browser supports it, **Share card** hands the
+picture to your system's share menu.
+
+- **Online**, one click opens the site with your message and a link to `/share`,
+  which shows the card under the post by itself.
+- **On your own computer** there is no link that others could open. The card is
+  copied (or downloaded) for you to paste in, and the post names the game's web
+  address. Facebook is left out, as it only takes a link.
+
+### Songs
+
+Sector 10 has up to four songs, `public/sector10/1.mp3` to `4.mp3`. Each visit
+plays one of them once, shuffled, and none repeats until all have been heard. The
+finale uses `public/finale.mp3`; if you replace it, set its tempo in
+`game/audio/finale.ts`. A missing song only means silence.
 
 Each sector also has a theme with its own sky, haze and light, and most have a
 twist. They repeat from sector 8. In the timed training bay only the haze and
