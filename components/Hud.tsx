@@ -266,7 +266,7 @@ export default function Hud({
         <p className="grenades">
           GRENADES {hud.grenades} <kbd>{keyName(bindings.grenade)}</kbd>
         </p>
-        {hud.weapon === "rifle" && (
+        {hud.juggernaut && (
           <p className="grenades">
             LAUNCHER {hud.shells} <kbd>{keyName(bindings.launcher)}</kbd>
           </p>

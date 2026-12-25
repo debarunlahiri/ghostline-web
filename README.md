@@ -96,7 +96,7 @@ in the browser.
 | W along a wall while airborne, then Space | Wall run, wall jump |
 | C just before a hard landing | Roll (no fall damage) |
 | V / G | Melee (stronger when sliding or airborne) / grenade (hold to aim, release to throw) |
-| T | Rifle grenade launcher |
+| T | Grenade launcher (juggernaut suit, sector 10) |
 | C or Shift while sliding | Slide cancel |
 | Space while sliding | Slide jump |
 | Q / E (hold) | Lean left / right |

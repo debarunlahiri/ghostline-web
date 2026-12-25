@@ -69,7 +69,7 @@ const GROUPS: [title: string, controls: Control[]][] = [
       [faShieldHalved, "Insert armour plate", "plate"],
       [faHandFist, "Melee", "melee"],
       [faBomb, "Grenade", "grenade"],
-      [faBomb, "Grenade launcher", "launcher"],
+      [faBomb, "Grenade launcher (sector 10)", "launcher"],
     ],
   ],
   [

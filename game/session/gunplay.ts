@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { loadoutFor, WEAPONS, type WeaponId } from "../arsenal";
 import type { Shot } from "../ballistics";
-import { DRAW_SECONDS } from "./constants";
+import { DRAW_SECONDS, MAX_SHELLS } from "./constants";
 import { GameScoring } from "./scoring";
 import { ARMOUR } from "../config";
 
@@ -42,6 +42,7 @@ export abstract class GameGunplay extends GameScoring {
     this.health = this.hud.health = 100;
     this.armour = this.hud.armour = ARMOUR.max;
     this.hud.grenades = 4;
+    this.hud.shells = MAX_SHELLS;
     this.hud.juggernaut = true;
   }
 

@@ -23,7 +23,7 @@ export const PATCH_NOTES = [
           "Sector 10 plays one of four songs, shuffled.",
           "A separate music volume setting.",
           "Cleared-sector lights sweep across the view, left to right and back.",
-          "A grenade launcher under the rifle: press T.",
+          "A grenade launcher for the juggernaut suit in sector 10: press T.",
           "Sector 9 is a juggernaut boss fight: bomb suit, minigun, grenade volleys, a ground slam, a rage phase and supply drops.",
           "In sector 10 you become the juggernaut and take on a horde.",
           "Clearing sector 10 sets off a disco show with fireworks on the beat of a song, after a cleared transition, then a congratulations screen that shares a result card and link.",

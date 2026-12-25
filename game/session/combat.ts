@@ -64,9 +64,10 @@ export abstract class GameCombat extends GameGunplay {
   }
 
   /** Fires a shell from under the rifle; it goes off where it lands. */
+  /** Fires the launcher, which comes with the juggernaut suit. */
   protected launch() {
     if (
-      this.equipped !== "rifle" ||
+      !this.juggernaut ||
       this.hud.shells === 0 ||
       this.launcherWait > 0 ||
       this.drawTime > 0 ||

@@ -362,3 +362,28 @@ dialog.notes::backdrop {
     opacity: 0;
   }
 }
+
+/* ---------- Powered by ---------- */
+
+.powered {
+  position: fixed;
+  bottom: 14px;
+  right: 18px;
+  font-size: 13px;
+  color: #aab2cc;
+  text-decoration: none;
+}
+
+.powered strong {
+  color: #7b8cff;
+}
+
+.powered:hover,
+.powered:hover strong {
+  color: #fff;
+}
+
+/* Room under the menus, so the last line never sits behind the link. */
+.app > .screen:not(.paused) {
+  padding-bottom: 48px;
+}

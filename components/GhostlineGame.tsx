@@ -141,6 +141,17 @@ export default function GhostlineGame() {
           onQuit={() => game.current?.quit()}
         />
       )}
+      {/* Only before a round starts and after it ends. */}
+      {(hud.phase === "menu" || hud.phase === "over") && (
+        <a
+          className="powered"
+          href="https://lambrk.com"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Powered by <strong>Lambrk</strong>
+        </a>
+      )}
     </main>
   );
 }

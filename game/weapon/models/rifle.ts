@@ -85,13 +85,6 @@ export function buildRifle(materials: Materials): Model {
   for (const z of [-0.612, -0.63, -0.648])
     box(0.04, 0.008, 0.006, 0, 0.008, z, rubber);
 
-  // Grenade launcher slung under the barrel, with its sight leaf and trigger
-  tube(0.027, -0.22, -0.47, -0.062, blued);
-  tube(0.031, -0.46, -0.485, -0.062, gunmetal);
-  tube(0.018, -0.484, -0.488, -0.062, rubber);
-  box(0.034, 0.03, 0.09, 0, -0.04, -0.26, gunmetal);
-  box(0.012, 0.035, 0.012, 0, -0.095, -0.24, steel);
-
   // Curved, ribbed magazine
   profile(
     [

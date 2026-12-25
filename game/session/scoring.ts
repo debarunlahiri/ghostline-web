@@ -139,11 +139,13 @@ export abstract class GameScoring extends GameDisplay {
       if (this.hud.plates >= ARMOUR.carry) return false;
       this.hud.plates += 1;
     } else if (kind === "grenade") {
-      // The pickup tops up the launcher as well.
-      if (this.hud.grenades >= MAX_GRENADES && this.hud.shells >= MAX_SHELLS)
+      // In the suit the pickup tops up the launcher as well.
+      if (
+        this.hud.grenades >= MAX_GRENADES &&
+        (!this.juggernaut || this.hud.shells >= MAX_SHELLS)
+      )
         return false;
-      this.hud.grenades = Math.min(MAX_GRENADES,
-  MAX_SHELLS, this.hud.grenades + 1);
+      this.hud.grenades = Math.min(MAX_GRENADES, this.hud.grenades + 1);
       this.hud.shells = Math.min(MAX_SHELLS, this.hud.shells + 1);
     } else {
       const full = fullReserves();

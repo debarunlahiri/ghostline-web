@@ -159,9 +159,9 @@ slow (0.8 m/s), tightens your spread, halves recoil and makes you a small target
 - Hold **G** to see the arc, where it will go off and how far the blast
   reaches. Let go to throw, or fire to call it off.
 - You start with 3 grenades and can hold 4.
-- The rifle has a **grenade launcher** under the barrel: press **T**. Its shells
-  fly fast and go off on whatever they hit, including you if it is close. You
-  start with 2 and can hold 4; grenade pickups add one.
+- The juggernaut suit in sector 10 comes with a **grenade launcher**: press
+  **T**. Its shells fly fast and go off on whatever they hit, including you if it
+  is close. You start with 4; grenade pickups and clearing a sector add more.
 
 ## Enemies
 
