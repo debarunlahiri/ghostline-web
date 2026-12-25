@@ -251,7 +251,7 @@ throw becomes three, and melee slams everything within a few metres, every 3 s.
 You cannot sprint, go prone or change weapon. Up to 22 enemies come at you at once
 (12 on Low quality). Clear 60 to take it off.
 
-Sector 10 has its own songs: put up to four at `public/sector10/1.mp3` to
+Sector 10 has its own songs, up to four, at `public/sector10/1.mp3` to
 `4.mp3`. Each visit plays one of them once, shuffled, and none repeats until all
 have been heard.
 
@@ -269,7 +269,7 @@ to `/share`, which shows the card under the post by itself. When playing on your
 own computer there is no link to give; set `NEXT_PUBLIC_SITE_URL` to the public
 address if you have one.
 
-The song is not included: put your own at `public/finale.mp3`, and adjust its
+The song is at `public/finale.mp3`. To use another, replace it and adjust its
 tempo in `game/audio/finale.ts`. Without one the show runs silently.
 
 Each sector also has a theme with its own sky, haze and light, and most have a

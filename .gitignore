@@ -4,7 +4,3 @@ out/
 *.tsbuildinfo
 .DS_Store
 .env*.local
-
-# A commercial song for the finale: yours to play, not to share.
-public/finale.mp3
-public/sector10/
