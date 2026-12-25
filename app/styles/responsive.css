@@ -1,0 +1,207 @@
+/* ---------- Screen sizes ---------- */
+
+.screen h1 {
+  font-size: clamp(40px, 9vw, 72px);
+}
+
+.screen h2 {
+  font-size: clamp(30px, 6vw, 48px);
+}
+
+.final {
+  font-size: clamp(48px, 10vw, 80px);
+}
+
+.screen > * {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.row,
+.choices,
+.actions {
+  flex-wrap: wrap;
+}
+
+/* Each corner of the HUD shrinks or grows toward its own corner. */
+.health {
+  transform: scale(var(--hud, 1));
+  transform-origin: bottom left;
+}
+
+.weapon {
+  transform: scale(var(--hud, 1));
+  transform-origin: bottom right;
+}
+
+.sector {
+  transform: scale(var(--hud, 1));
+  transform-origin: top left;
+}
+
+.score {
+  transform: translateX(-50%) scale(var(--hud, 1));
+  transform-origin: bottom center;
+}
+
+@media (min-width: 2200px) and (min-height: 1200px) {
+  .hud {
+    --hud: 1.35;
+  }
+}
+
+@media (max-width: 1200px), (max-height: 720px) {
+  .hud {
+    --hud: 0.8;
+  }
+}
+
+@media (max-width: 800px), (max-height: 520px) {
+  .hud {
+    --hud: 0.6;
+  }
+
+  .health,
+  .weapon {
+    bottom: 16px;
+  }
+
+  .health,
+  .sector {
+    left: 16px;
+  }
+
+  .weapon {
+    right: 16px;
+  }
+
+  .weapon .hint,
+  .ammo svg {
+    display: none;
+  }
+
+  .screen {
+    gap: 12px;
+    padding: 16px 12px;
+  }
+}
+
+@media (max-height: 420px) {
+  .slots {
+    display: none;
+  }
+}
+
+/* The clock and score move up where the corners would run into them. */
+@media (max-width: 1000px) {
+  .score {
+    bottom: auto;
+    top: 12px;
+    transform-origin: top center;
+  }
+
+  .ammo svg {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .score {
+    left: auto;
+    right: 12px;
+    width: auto;
+    transform: scale(var(--hud, 1));
+    transform-origin: top right;
+  }
+
+  .score .stars,
+  .score .progress {
+    display: none;
+  }
+}
+
+.section {
+  margin-top: 6px;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: #aab2cc;
+}
+
+.fps {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #aab2cc;
+  text-shadow: 0 1px 4px #000;
+}
+
+.controls .hint,
+.controls .reset {
+  grid-column: 1 / -1;
+  justify-self: center;
+  color: #aab2cc;
+}
+
+.controls button.bind {
+  min-width: 44px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.announce strong {
+  font-size: clamp(24px, 6vw, 44px);
+}
+
+.cleared {
+  padding: 16px;
+}
+
+/* Below the clock and score once those have moved to the top. */
+@media (max-width: 1000px) {
+  .boss {
+    top: 130px;
+  }
+}
+
+@media (max-width: 800px), (max-height: 520px) {
+  .boss {
+    top: 92px;
+    letter-spacing: 0.15em;
+  }
+
+  .suit {
+    border-width: 12px 8px;
+    border-radius: 28px;
+  }
+
+  .feed,
+  .banner {
+    font-size: 13px;
+  }
+
+  dl {
+    gap: 16px;
+  }
+
+  dd {
+    font-size: 20px;
+  }
+}
+
+/* Phones and tablets: the game cannot be played by touch, so say so. */
+.needs-mouse {
+  display: none;
+  color: #ffd04d;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .needs-mouse {
+    display: block;
+  }
+}

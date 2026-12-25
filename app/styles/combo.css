@@ -1,0 +1,61 @@
+/* ---------- Combo ---------- */
+
+.combo {
+  --combo: #39e6d8;
+  position: absolute;
+  top: 38%;
+  left: calc(50% + 120px);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: var(--combo);
+  text-shadow:
+    0 1px 4px #000,
+    0 0 18px var(--combo);
+  animation: combo-pop 0.45s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+.combo-3 {
+  --combo: #5dffb0;
+}
+
+.combo-4 {
+  --combo: #ffd23f;
+}
+
+.combo-5 {
+  --combo: #ff5ac8;
+}
+
+.combo strong {
+  font-size: 46px;
+  font-style: italic;
+  line-height: 1;
+}
+
+.combo span {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+}
+
+.combo i {
+  width: 72px;
+  height: 3px;
+  background: currentColor;
+  transform-origin: left;
+  animation: combo-drain linear forwards;
+}
+
+@keyframes combo-pop {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-10deg);
+  }
+}
+
+@keyframes combo-drain {
+  to {
+    transform: scaleX(0);
+  }
+}

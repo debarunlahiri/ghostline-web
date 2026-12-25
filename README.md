@@ -2,7 +2,11 @@
 
 A first-person arena shooter with parkour that runs in the browser, built with
 Next.js (App Router), React and three.js. All art is procedural geometry and all
-sound is synthesised in the browser, so there are no asset files.
+sound is synthesised in the browser. The only assets are optional songs of
+your own, for [sector 10 and the finale](docs/gameplay.md).
+
+What changed in each version is in the [changelog](CHANGELOG.md) and under
+**Patch notes** on the main menu.
 
 ## Documentation
 
@@ -66,23 +70,31 @@ still, so counter-strafe before firing.
 
 ### Controls
 
+These are the defaults. To change one, open **Settings** on the
+menu or pause screen, choose the **Controls** tab, click its key, then press the new key or mouse button. If another action
+has it, the two swap. Esc and the mouse wheel are fixed. Your controls are saved
+in the browser.
+
 | Input | Action |
 | --- | --- |
 | WASD | Move |
 | Shift (hold, moving forward) | Sprint |
-| Ctrl (hold) | Walk slowly, with no footstep sound |
+| Ctrl on Mac, B on Windows and Linux (hold) | Walk slowly, with no footstep sound |
 | C / Space | Crouch / jump |
+| Z | Prone / get up |
 | C while sprinting | Slide |
 | Space near a ledge (or hold it mid-air) | Vault or climb |
 | Sprint into something low | Vault |
 | W along a wall while airborne, then Space | Wall run, wall jump |
 | C just before a hard landing | Roll (no fall damage) |
-| V / G | Melee (stronger when sliding or airborne) / grenade |
+| V / G | Melee (stronger when sliding or airborne) / grenade (hold to aim, release to throw) |
+| T | Rifle grenade launcher |
 | C or Shift while sliding | Slide cancel |
 | Space while sliding | Slide jump |
 | Q / E (hold) | Lean left / right |
 | Left / right click | Fire / aim down sight |
 | R | Reload |
+| F | Insert armour plate |
 | 1-6 or wheel / X | Switch weapon / last weapon |
 | Y | Quick restart |
 | Esc, then F or click | Pause, resume |
@@ -93,6 +105,18 @@ Graphics is set to **Auto** by default, which lowers the resolution while frames
 are slow and raises it again when there is room. **Low** renders at a reduced
 resolution and fields at most six enemies at once. **High** renders sharper. The
 view and HUD adapt to the window size.
+
+The **Settings** dialog, on the menu and pause screen, has a tab for each
+group. Besides Quality, its Graphics and Display tabs have:
+
+| Option | Values | Default |
+| --- | --- | --- |
+| Shadows | On, Off. Sun shadows; costs frame rate | On |
+| Effects | Full, Reduced (fewer sparks, dust and bullet holes) | Full |
+| Field of view | 65° to 95° from the hip | 74° |
+| Brightness | 60% to 160% | 100% |
+| Glow | On, Off. Bloom around lit strips and flashes; costs frame rate | Off |
+| FPS counter | On, Off | Off |
 
 ## Saved data
 

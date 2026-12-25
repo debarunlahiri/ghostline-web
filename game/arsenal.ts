@@ -24,6 +24,8 @@ export interface WeaponSpec {
   /** Damage is full up to `start` metres, then fades over `range` down to `floor`. */
   falloff: { start: number; range: number; floor: number };
   muzzleVelocity: number;
+  /** Enemies a round can pass through before it stops in the next one. */
+  pierce?: number;
   /** Cone half-angles in radians. */
   spread: number;
   /** Extra cone for each pellet of a multi-pellet shot. */
@@ -61,6 +63,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     damage: { head: 130, body: 34, legs: 25 },
     falloff: { start: 18, range: 70, floor: 0.78 },
     muzzleVelocity: 450,
+    pierce: 1,
     spread: 0.0008,
     pelletSpread: 0,
     adsSpread: 0.6,
@@ -135,6 +138,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     damage: { head: 300, body: 120, legs: 75 },
     falloff: { start: 100, range: 100, floor: 1 },
     muzzleVelocity: 700,
+    pierce: 2,
     // Very inaccurate unscoped, near perfect scoped.
     spread: 0.045,
     pelletSpread: 0,
@@ -213,6 +217,9 @@ export const LOADOUT: WeaponId[] = [
 /** The weapons available in a sector. */
 export const loadoutFor = (sector: number) =>
   LOADOUT.filter((id) => (WEAPONS[id].sector ?? 1) <= sector);
+
+/** Share of its damage a round keeps after each enemy it passes through. */
+export const PIERCE_KEPT = 0.65;
 
 export function damageAt(spec: WeaponSpec, zone: HitZone, distance: number) {
   const { start, range, floor } = spec.falloff;

@@ -1,0 +1,21 @@
+/* ---------- Low health ---------- */
+
+/* A red glow round the edge, beating in two thumps like the lamps. */
+.danger {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 160px 30px rgba(255, 20, 20, 0.6);
+  opacity: 0.35;
+  animation: heartbeat 1.11s ease-in-out infinite;
+}
+
+@keyframes heartbeat {
+  12%,
+  40% {
+    opacity: 1;
+  }
+  26%,
+  60% {
+    opacity: 0.35;
+  }
+}

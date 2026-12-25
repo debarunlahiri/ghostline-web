@@ -5,12 +5,28 @@ export type Motion =
   | "spawn"
   | "move"
   | "slide"
+  | "prone"
   | "air"
   | "vault"
   | "climb"
   | "roll"
   | "wallrun"
+  | "dance"
   | "dead";
+/** The moves a dance can be made of, picked by number. */
+export const DANCE = {
+  wave: 0,
+  disco: 1,
+  pump: 2,
+  moonwalk: 3,
+  windmill: 4,
+  headspin: 5,
+  robot: 6,
+  floss: 7,
+  backflip: 8,
+};
+export const DANCE_MOVES = Object.keys(DANCE).length;
+
 export type DeathStyle = "back" | "front" | "left" | "right";
 
 export interface AnimationInput {
@@ -31,6 +47,8 @@ export interface AnimationInput {
   melee: number;
   /** 1 just after firing, decaying. */
   recoil: number;
+  /** -1..1 tilted out to one side; positive is toward the rig's +x. */
+  lean: number;
   /** -1..1 just after being hit, for a flinch. */
   flinch: number;
   /** 1 when the wall is on the rig's left, -1 on its right. */
@@ -51,6 +69,7 @@ export const IDLE_INPUT: AnimationInput = {
   melee: 0,
   recoil: 0,
   flinch: 0,
+  lean: 0,
   wall: 0,
   death: "back",
 };
@@ -156,6 +175,9 @@ export class Animator {
       case "slide":
         this.slide();
         break;
+      case "prone":
+        this.prone(input);
+        break;
       case "air":
         this.air(input);
         break;
@@ -171,6 +193,10 @@ export class Animator {
       case "dead":
         this.die(dt, input.death);
         return;
+      // For a dance, progress is the song's beat and vx picks the moves.
+      case "dance":
+        this.dance(input.progress, input.vx);
+        return;
     }
 
     if (input.reload > 0) this.reload(input.reload);
@@ -182,6 +208,10 @@ export class Animator {
       pose.hips.y -= squash * 0.3;
       pose.spine.x += squash * 0.35;
     }
+    pose.hips.x += input.lean * 0.12;
+    pose.spine.z -= input.lean * 0.4;
+    // The head stays nearer level than the body.
+    pose.head.z += input.lean * 0.2;
     pose.spine.x -= Math.abs(input.flinch) * 0.22;
     pose.spine.y += input.flinch * 0.3;
     pose.head.x -= Math.abs(input.flinch) * 0.25;
@@ -224,7 +254,12 @@ export class Animator {
     }
     const run = clamp((speed - 1.8) / 2.6, 0, 1);
     // Ground covered while one foot stays planted, and how long it stays.
-    const stride = lerp(0.5, 0.68, run) * (1 - this.crouch * 0.25);
+    const full = lerp(0.5, 0.68, run) * (1 - this.crouch * 0.25);
+    // Sidestepping takes shorter steps from a wider, staggered stance, so that
+    // one leg does not pass through the other.
+    const sideways = Math.min(1, Math.abs(this.dirX));
+    const stride = lerp(full, Math.min(full, 0.34), sideways);
+    const width = 0.11 + sideways * 0.07;
     const duty = lerp(0.62, 0.36, run);
     this.phase = (this.phase + (speed * dt * duty) / stride) % 1;
 
@@ -245,9 +280,9 @@ export class Animator {
         pitch = Math.sin(q * Math.PI * 2) * lerp(0.35, 0.8, run);
       }
       out.set(
-        lerp(out.x, side * 0.11 + this.dirX * along, gait),
+        lerp(out.x, side * width + this.dirX * along, gait),
         ANKLE + height * gait,
-        lerp(out.z, this.dirZ * along, gait),
+        lerp(out.z, this.dirZ * along + side * sideways * 0.08, gait),
       );
       return pitch * gait;
     };
@@ -275,6 +310,23 @@ export class Animator {
     const jog = gait * lerp(0.008, 0.022, run);
     pose.gun.x += swing * jog;
     pose.gun.y += Math.abs(Math.cos(this.phase * Math.PI * 2)) * jog;
+    this.holdGun(true, true);
+  }
+
+  /** Flat on the front, propped on the elbows with the gun out ahead. */
+  private prone(input: AnimationInput) {
+    const pose = this.target;
+    pose.hips.set(0, 0.17, -0.25);
+    pose.hipsRot.set(1.45, 0, 0);
+    pose.spine.set(-0.1, 0, 0);
+    pose.chest.set(-0.15 - input.pitch * 0.3, 0, 0);
+    pose.head.set(-1.05 - input.pitch * 0.25, 0, 0);
+    pose.footL.set(0.2, 0.09, -1.08);
+    pose.footR.set(-0.22, 0.09, -1.02);
+    pose.feet.set(1.3, 1.3);
+    // The chest is nearly level, so the gun is turned back to point ahead.
+    pose.gunRot.set(-1.2 - input.pitch * 0.5 - input.recoil * 0.1, 0, 0);
+    pose.gun.set(-0.1, 0.34 - input.recoil * 0.05, 0.14);
     this.holdGun(true, true);
   }
 
@@ -398,6 +450,143 @@ export class Animator {
   }
 
   /** A mag change: the support hand drops to the belt and comes back. */
+  /** One move of the dance, in time with the beat. */
+  private dance(beat: number, style: number) {
+    const pose = this.target;
+    const bounce = Math.abs(Math.sin(beat * Math.PI));
+    const sway = Math.sin(beat * Math.PI);
+    // Which half of a two beat figure this is.
+    const side = Math.floor(beat / 2) % 2 === 0 ? 1 : -1;
+    pose.hips.set(sway * 0.09, 0.95 - (1 - bounce) * 0.11, 0);
+    pose.hipsRot.set(0, sway * 0.22, sway * 0.07);
+    pose.spine.set(0.05, -sway * 0.15, -sway * 0.12);
+    pose.head.set((1 - bounce) * 0.22 - 0.08, sway * 0.2, sway * 0.1);
+    pose.footL.set(0.2, ANKLE + (side > 0 ? bounce * 0.07 : 0), 0.04);
+    pose.footR.set(-0.2, ANKLE + (side < 0 ? bounce * 0.07 : 0), -0.04);
+    switch (style) {
+      case DANCE.wave:
+        // Both hands in the air, waving together.
+        pose.handL.set(0.28 + sway * 0.14, 0.62 + bounce * 0.08, 0.08);
+        pose.handR.set(-0.28 + sway * 0.14, 0.62 + bounce * 0.08, 0.08);
+        break;
+      case DANCE.disco: {
+        // Pointing to the sky and across the body, swapping sides.
+        const [up, down] =
+          side > 0 ? [pose.handL, pose.handR] : [pose.handR, pose.handL];
+        up.set(side * 0.5, 0.62, 0.1);
+        down.set(-side * 0.2, -0.22 + bounce * 0.06, 0.16);
+        pose.chest.y = side * 0.25;
+        break;
+      }
+      case DANCE.pump: {
+        const reach = Math.sin(beat * Math.PI * 2) * 0.17;
+        pose.handL.set(0.25, 0.2 + reach, 0.3);
+        pose.handR.set(-0.25, 0.2 - reach, 0.3);
+        break;
+      }
+      case DANCE.moonwalk: {
+        // One foot slides back flat while the other waits up on its toe.
+        const step = beat % 2;
+        const slide = (at: number) => (at < 1 ? 0.3 - at * 0.6 : -0.3 + (at - 1) * 0.6);
+        const toe = (at: number) => (at < 1 ? 0 : arc(at - 1));
+        const other = (step + 1) % 2;
+        pose.hips.set(0, 0.9, 0);
+        pose.hipsRot.set(0, 0, 0);
+        pose.spine.set(0.22, 0, 0);
+        pose.head.set(-0.12, sway * 0.25, 0);
+        pose.footL.set(0.11, ANKLE + toe(step) * 0.1, slide(step));
+        pose.footR.set(-0.11, ANKLE + toe(other) * 0.1, slide(other));
+        pose.feet.set(toe(step) * 0.7, toe(other) * 0.7);
+        pose.handL.set(0.27, -0.25, -slide(step) * 0.5);
+        pose.handR.set(-0.27, -0.25, -slide(other) * 0.5);
+        break;
+      }
+      case DANCE.windmill: {
+        // Flat on its back, legs wide in the air and scissoring round.
+        const scissor = Math.sin(beat * Math.PI * 2);
+        pose.hips.set(0, 0.95, 0);
+        pose.hipsRot.set(0, 0, 0);
+        pose.spine.set(0.12, 0, 0);
+        pose.head.set(0.3, 0, 0);
+        pose.footL.set(0.62, 0.34, 0.4 + scissor * 0.3);
+        pose.footR.set(-0.62, 0.34, 0.4 - scissor * 0.3);
+        // Arms folded across the chest.
+        pose.handL.set(-0.08, -0.04, 0.24);
+        pose.handR.set(0.08, -0.1, 0.24);
+        pose.spin = -Math.PI / 2;
+        break;
+      }
+      case DANCE.headspin: {
+        // Upside down on head and hands, legs in a wide split.
+        const split = 0.6 + Math.sin(beat * Math.PI) * 0.1;
+        pose.hips.set(0, 0.95, 0);
+        pose.hipsRot.set(0, 0, 0);
+        pose.spine.set(0, 0, 0);
+        pose.head.set(0, 0, 0);
+        pose.footL.set(split, 0.36, 0.12);
+        pose.footR.set(-split, 0.36, -0.12);
+        pose.handL.set(0.36, 0.55, 0.16);
+        pose.handR.set(-0.36, 0.55, 0.16);
+        pose.spin = Math.PI;
+        break;
+      }
+      case DANCE.backflip: {
+        // Crouch and swing on one beat, over in a tucked flip on the next.
+        const t = (beat % 2) - 1;
+        pose.hipsRot.set(0, 0, 0);
+        if (t < 0) {
+          const dip = arc(t + 1);
+          pose.hips.set(0, 0.93 - dip * 0.35, 0);
+          pose.spine.set(dip * 0.5, 0, 0);
+          pose.handL.set(0.28, -0.2, -dip * 0.3);
+          pose.handR.set(-0.28, -0.2, -dip * 0.3);
+        } else {
+          const tuck = arc(t);
+          pose.hips.set(0, 0.93, 0);
+          pose.spine.set(tuck * 0.5, 0, 0);
+          pose.footL.set(0.14, ANKLE + tuck * 0.45, tuck * 0.3);
+          pose.footR.set(-0.14, ANKLE + tuck * 0.45, tuck * 0.3);
+          pose.handL.set(0.2, 0.05, 0.35);
+          pose.handR.set(-0.2, 0.05, 0.35);
+          pose.spin = -ease(t) * Math.PI * 2;
+        }
+        break;
+      }
+      case DANCE.robot: {
+        // Stiff, jumping from one held shape to the next on each beat.
+        const frame = Math.floor(beat) % 4;
+        const shapes = [
+          [0.42, 0.16, 0.28, -0.42, -0.22, 0.2],
+          [0.42, 0.45, 0.12, -0.42, 0.16, 0.28],
+          [0.22, 0.16, 0.45, -0.42, 0.45, 0.12],
+          [0.42, -0.22, 0.2, -0.22, 0.16, 0.45],
+        ];
+        const [lx, ly, lz, rx, ry, rz] = shapes[frame];
+        const look = [-0.5, 0, 0.5, 0][frame];
+        pose.hips.set(0, 0.93, 0);
+        pose.hipsRot.set(0, look * 0.5, 0);
+        pose.spine.set(0, 0, 0);
+        pose.head.set(0, look, 0);
+        pose.footL.set(0.16, ANKLE, 0);
+        pose.footR.set(-0.16, ANKLE, 0);
+        pose.handL.set(lx, ly, lz);
+        pose.handR.set(rx, ry, rz);
+        break;
+      }
+      case DANCE.floss: {
+        // Straight arms one way, hips the other, front then behind.
+        const swing = Math.sin(beat * Math.PI * 2);
+        const depth = Math.floor(beat) % 2 === 0 ? 0.2 : -0.18;
+        pose.hips.x = -swing * 0.14;
+        pose.hipsRot.z = -swing * 0.12;
+        pose.spine.z = swing * 0.1;
+        pose.handL.set(0.12 + swing * 0.34, -0.33, depth);
+        pose.handR.set(-0.12 + swing * 0.34, -0.33, -depth);
+        break;
+      }
+    }
+  }
+
   private reload(t: number) {
     const pose = this.target;
     const dip = arc(t);
@@ -466,14 +655,17 @@ export class Animator {
       roll * buckle * 0.4,
     );
     // Legs trail on the opposite side from where the body ends up.
+    // Face down, the knees bend toward the floor, so the feet come up to keep
+    // them from sinking through it.
+    const heels = lean > 0 ? fall * 0.28 : 0;
     pose.footL.set(
       0.17 + roll * fall * 0.45,
-      ANKLE + fall * 0.04,
+      ANKLE + fall * 0.04 + heels,
       0.07 - lean * fall * 0.6,
     );
     pose.footR.set(
       -0.17 + roll * fall * 0.45,
-      ANKLE,
+      ANKLE + heels,
       -0.09 - lean * fall * 0.45,
     );
     pose.feet.set(-lean * fall * 0.9, -lean * fall * 0.7);

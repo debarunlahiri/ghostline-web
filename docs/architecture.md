@@ -77,7 +77,7 @@ skips the weapon pass and the HUD draws the scope.
 
 | File | Contents |
 | --- | --- |
-| `game/level.ts` | `buildArena` and `buildDistrict` |
+| `game/level/` | `buildArena` and `buildDistrict` |
 | `game/merge.ts` | Merges meshes that share a material to cut draw calls |
 | `game/nav.ts` | `NavGrid`: walkable heights and A* routes |
 
@@ -94,7 +94,7 @@ and then cached.
 | --- | --- |
 | `game/player.ts` | First-person controller |
 | `game/parkour.ts` | `findLedge` and `findWall` |
-| `game/bots.ts` | `Bot` behaviour and `hasLineOfSight` |
+| `game/bots/` | `Bot` behaviour, `hasLineOfSight`, and `Habits` learned about the player |
 | `game/rig.ts` | Jointed humanoid with two-bone inverse kinematics |
 | `game/animator.ts` | Procedural poses, blended between movements |
 
@@ -102,11 +102,11 @@ and then cached.
 
 | File | Contents |
 | --- | --- |
-| `game/ballistics.ts` | Bullets with travel time and drop |
+| `game/ballistics.ts` | Bullets with travel time and drop, stopped by cover in front of the gun |
 | `game/grenades.ts` | Bouncing fused grenades |
 | `game/effects.ts` | Tracers, sparks, dust, holes, casings |
-| `game/weapon.ts` | First-person weapon models and animation |
-| `game/audio.ts` | Synthesised sounds |
+| `game/weapon/` | First-person weapon models and animation |
+| `game/audio/` | Synthesised sounds |
 
 ## Enemy AI
 
@@ -180,9 +180,11 @@ Saved settings from older versions are merged over the defaults.
 ## Performance
 
 - At most 2560 × 1440 pixels are drawn per frame.
-- **Auto** adjusts resolution between 0.5× and 1.25×: it steps down when frames
+- **Auto** adjusts resolution between 0.5× and 1.75×, starting at 1.5×: it steps down when frames
   average over 20 ms, and steps up after several smooth seconds.
 - **Low** uses 0.65× resolution and caps enemies at 6. **High** uses the screen's
   resolution up to 1.75×.
 - Antialiasing is off on machines with four cores or fewer.
+- Shadows are on by default. When on, only each level's sun casts them, from a
+  single 2048 × 2048 map.
 - Static scenery is merged by material, and the arena uses few lights.

@@ -1,0 +1,67 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: #0d0f16;
+  color: #fff;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+  user-select: none;
+}
+
+.app,
+.stage,
+.hud,
+.screen {
+  position: fixed;
+  inset: 0;
+}
+
+.stage canvas {
+  display: block;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: #1c2233;
+  border: 1px solid #39425e;
+  border-radius: 6px;
+  padding: 8px 16px;
+}
+
+button:hover {
+  border-color: #7b8cff;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  border: 1.5px solid #7b8cff;
+  border-radius: 5px;
+  font:
+    700 13px system-ui,
+    sans-serif;
+  color: #aab5ff;
+}

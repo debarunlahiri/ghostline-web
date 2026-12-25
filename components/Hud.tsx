@@ -1,5 +1,11 @@
+import { faShieldHalved } from "@fortawesome/free-solid-svg-icons";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { keyName, type Bindings } from "@/game/controls";
 import { loadoutFor, WEAPONS, type WeaponId } from "@/game/arsenal";
-import { starScores, type HudState } from "@/game/config";
+import { ARMOUR, LOW_HEALTH, starScores, type HudState } from "@/game/config";
+import { COMBO_SECONDS } from "@/game/director";
+import { formatNumber } from "@/game/format";
+import Crosshair, { type CrosshairStyle } from "./Crosshair";
 
 const ICONS: Record<WeaponId, string> = {
   rifle:
@@ -16,9 +22,13 @@ const ICONS: Record<WeaponId, string> = {
 export default function Hud({
   hud,
   crosshair,
+  showFps,
+  bindings,
 }: {
   hud: HudState;
-  crosshair: string;
+  crosshair: CrosshairStyle;
+  showFps: boolean;
+  bindings: Bindings;
 }) {
   const roaming = hud.mode === "freeroam";
   const seconds = roaming ? Math.floor(hud.elapsed) : Math.ceil(hud.timeLeft);
@@ -29,6 +39,28 @@ export default function Hud({
 
   return (
     <div className="hud">
+      {hud.health > 0 && hud.health <= LOW_HEALTH && (
+        <div
+          className="danger"
+          style={{ animationPlayState: hud.paused ? "paused" : "running" }}
+        />
+      )}
+
+      {hud.cleared && (
+        <div
+          className="cleared"
+          style={{ animationPlayState: hud.paused ? "paused" : "running" }}
+        >
+          <h2 style={{ animationPlayState: hud.paused ? "paused" : "running" }}>
+            SECTOR 10 CLEARED
+          </h2>
+          <p>Every sector is down. Time to party.</p>
+        </div>
+      )}
+      {hud.juggernaut && <div className="suit" />}
+
+      {showFps && hud.fps > 0 && <div className="fps">{hud.fps} FPS</div>}
+
       {hud.ads && WEAPONS[hud.weapon].scope && (
         <div className="scope">
           <i />
@@ -37,16 +69,7 @@ export default function Hud({
       )}
 
       {!hud.ads && (
-        <div className="crosshair" style={{ color: crosshair }}>
-          {["top", "right", "bottom", "left"].map((side) => (
-            <i
-              key={side}
-              className={side}
-              style={{ ["--gap" as string]: `${hud.spread}px` }}
-            />
-          ))}
-          <b />
-        </div>
+        <Crosshair {...crosshair} gap={hud.spread} />
       )}
 
       {hud.hitMarker.id > 0 && (
@@ -66,6 +89,15 @@ export default function Hud({
             style={{ transform: `rotate(${hud.damage.angle}rad)` }}
           />
         </div>
+      )}
+
+      {/* A page updated while open can still hold data from before this existed. */}
+      {hud.blast && hud.blast.id > 0 && (
+        <p key={`b${hud.blast.id}`} className="blast">
+          GRENADE
+          {hud.blast.armour > 0 && <b className="armour">−{hud.blast.armour}</b>}
+          {hud.blast.health > 0 && <b>−{hud.blast.health}</b>}
+        </p>
       )}
 
       {hud.phase === "warmup" && (
@@ -94,6 +126,15 @@ export default function Hud({
         </div>
       )}
 
+      {hud.boss > 0 && (
+        <div className="boss">
+          <span>JUGGERNAUT</span>
+          <div>
+            <i style={{ width: `${hud.boss * 100}%` }} />
+          </div>
+        </div>
+      )}
+
       <div className="sector">
         <strong>SECTOR {hud.sector}</strong>
         <span>
@@ -106,15 +147,61 @@ export default function Hud({
             }}
           />
         </div>
-        {hud.combo > 1 && <em>COMBO x{hud.combo}</em>}
       </div>
+
+      {hud.combo > 1 && (
+        // Keyed by the kill count, so every kill replays it, even at the cap.
+        <div key={`c${hud.kills}`} className={`combo combo-${hud.combo}`}>
+          <strong>x{hud.combo}</strong>
+          <span>COMBO</span>
+          {/* Drains over the time left to chain the next kill. */}
+          <i
+            style={{
+              animationDuration: `${COMBO_SECONDS}s`,
+              animationPlayState: hud.paused ? "paused" : "running",
+            }}
+          />
+        </div>
+      )}
 
       <div className="health">
         <svg viewBox="0 0 24 60" aria-hidden="true">
           <circle cx="12" cy="6" r="5" />
           <path d="M5 13h14l3 18h-4l-2-10v12l2 25h-5l-1-21-1 21H6l2-25V21L6 31H2z" />
         </svg>
-        <div>
+        <div className="vitals">
+          <p className="vital armour">
+            <FontAwesomeIcon icon={faShieldHalved} /> ARMOUR
+            <b>{hud.armour}</b>
+          </p>
+          <div className="armour-bar">
+            {Array.from({ length: ARMOUR.max / ARMOUR.plate }, (_, i) => (
+              <span key={i}>
+                <i
+                  style={{
+                    width: `${Math.min(1, Math.max(0, hud.armour / ARMOUR.plate - i)) * 100}%`,
+                  }}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="pouch">
+            <span>SPARE PLATES</span>
+            <span className="pips">
+              {Array.from({ length: ARMOUR.carry }, (_, i) => (
+                <i key={i} className={i < hud.plates ? "on" : ""} />
+              ))}
+            </span>
+          </div>
+          {/* Its line is always there, so nothing shifts when it appears. */}
+          <p className="prompt">
+            {hud.plates > 0 && hud.armour < ARMOUR.max && (
+              <>
+                Press <kbd>{keyName(bindings.plate)}</kbd> to insert
+              </>
+            )}
+          </p>
+          <p className="vital">HEALTH</p>
           <p>
             <strong>{hud.health}</strong> / 100
           </p>
@@ -128,7 +215,7 @@ export default function Hud({
 
       <div className="score">
         <p className="clock">{clock}</p>
-        <strong>{hud.score}</strong>
+        <strong>{formatNumber(hud.score)}</strong>
         <span>POINTS</span>
         {!roaming && (
           <>
@@ -152,7 +239,7 @@ export default function Hud({
 
       <div className="weapon">
         <p className="hint">
-          QUICK RESTART <kbd>Y</kbd>
+          QUICK RESTART <kbd>{keyName(bindings.restart)}</kbd>
         </p>
         <ul className="slots">
           {loadoutFor(hud.sector).map((id, i) => (
@@ -165,10 +252,10 @@ export default function Hud({
         <div className="ammo">
           <p>
             <strong className={hud.ammo <= hud.mag * 0.25 ? "low" : ""}>
-              {hud.ammo}
+              {hud.juggernaut ? "∞" : hud.ammo}
             </strong>{" "}
-            / {hud.mag}
-            {hud.reserve >= 0 && (
+            {!hud.juggernaut && `/ ${hud.mag}`}
+            {!hud.juggernaut && hud.reserve >= 0 && (
               <span className="reserve"> · {hud.reserve}</span>
             )}
           </p>
@@ -177,9 +264,19 @@ export default function Hud({
           </svg>
         </div>
         <p className="grenades">
-          GRENADES {hud.grenades} <kbd>G</kbd>
+          GRENADES {hud.grenades} <kbd>{keyName(bindings.grenade)}</kbd>
         </p>
+        {hud.weapon === "rifle" && (
+          <p className="grenades">
+            LAUNCHER {hud.shells} <kbd>{keyName(bindings.launcher)}</kbd>
+          </p>
+        )}
         {hud.reloading && <p className="reloading">RELOADING…</p>}
+        {hud.plating > 0 && (
+          <p className="reloading">
+            INSERTING PLATE {Math.round(hud.plating * 100)}%
+          </p>
+        )}
       </div>
     </div>
   );

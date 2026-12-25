@@ -1,0 +1,364 @@
+/* ---------- Screens ---------- */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 32px 16px;
+  overflow-y: auto;
+  background: rgba(10, 13, 24, 0.78);
+  text-align: center;
+}
+
+/* Centres the column but still allows scrolling on short windows. */
+.screen > :first-child {
+  margin-top: auto;
+}
+
+.screen > :last-child {
+  margin-bottom: auto;
+}
+
+.screen h1,
+.screen h2 {
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.screen h1 {
+  font-size: 72px;
+}
+
+.screen h2 {
+  font-size: 48px;
+}
+
+.tagline,
+.best {
+  color: #aab2cc;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 12px;
+  width: min(880px, 100%);
+  flex-shrink: 0;
+  text-align: left;
+  font-size: 13px;
+}
+
+.controls section {
+  padding: 14px 16px;
+  background: rgba(123, 140, 255, 0.07);
+  border: 1px solid rgba(123, 140, 255, 0.22);
+  border-radius: 12px;
+}
+
+.controls h3 {
+  margin-bottom: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7b8cff;
+}
+
+.controls ul {
+  list-style: none;
+}
+
+.controls li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  color: #d5daea;
+}
+
+.controls li > svg {
+  flex-shrink: 0;
+  color: #7b8cff;
+}
+
+.controls .keys {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.controls kbd {
+  padding: 0 6px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  font-size: 13px;
+  color: #aab2cc;
+}
+
+.credits a {
+  color: #7b8cff;
+}
+
+.credits a:hover {
+  color: #fff;
+}
+
+.error {
+  color: #ff8b7e;
+}
+
+.settings {
+  display: grid;
+  gap: 12px;
+  width: min(440px, 100%);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: left;
+}
+
+.choices,
+.actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+button.selected,
+button.primary {
+  background: #5565e8;
+  border-color: #8c99ff;
+}
+
+button.primary {
+  padding: 12px 40px;
+  font-weight: 700;
+}
+
+.resume {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: none;
+  border: none;
+  color: #6fb6ff;
+}
+
+.final {
+  font-size: 80px;
+  font-weight: 900;
+  font-style: italic;
+}
+
+.new-best {
+  color: #ffd23f;
+}
+
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 32px;
+}
+
+dt {
+  color: #aab2cc;
+  font-size: 13px;
+}
+
+dd {
+  font-size: 26px;
+  font-weight: 800;
+}
+
+/* ---------- Version and patch notes ---------- */
+
+.screen p.version {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.screen button.version {
+  padding: 4px 10px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* The frame stays put and only the list scrolls, so the scrollbar sits inside
+   the rounded corners. */
+dialog.notes {
+  width: min(640px, calc(100vw - 32px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  color-scheme: dark;
+  border: 1px solid rgba(155, 166, 255, 0.3);
+  border-radius: 14px;
+  background: #14131c;
+  color: #e8e8f4;
+  text-align: left;
+}
+
+dialog.notes::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+.notes-body {
+  display: flex;
+  flex-direction: column;
+  max-height: min(80vh, 680px);
+}
+
+.notes header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 14px 24px;
+  border-bottom: 1px solid rgba(155, 166, 255, 0.18);
+}
+
+.notes h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.notes header button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.notes-list {
+  overflow-y: auto;
+  padding: 4px 24px 22px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(155, 166, 255, 0.35) transparent;
+}
+
+.notes h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 16px 0 4px;
+  font-size: 15px;
+}
+
+.notes h4 span {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.55;
+}
+
+.notes h5 {
+  margin: 18px 0 6px;
+  color: #9aa6ff;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.notes ul {
+  margin: 0;
+  padding-left: 18px;
+  color: #c9c9da;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.notes li + li {
+  margin-top: 3px;
+}
+
+.notes li::marker {
+  color: #6b74c9;
+}
+
+/* ---------- Sharing a result ---------- */
+
+.share img {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  border-radius: 10px;
+}
+
+.share-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.share-buttons button,
+.share-buttons a {
+  min-width: 0;
+  margin: 0;
+  padding: 9px 14px;
+  border: 1px solid rgba(155, 166, 255, 0.3);
+  border-radius: 8px;
+  font-size: 13px;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.share-buttons a {
+  background: #1d2030;
+}
+
+.share-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid rgba(155, 166, 255, 0.4);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.share-next p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+.share-next a {
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: #5566e8;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The congratulations screen eases in rather than cutting. */
+.screen.victory {
+  animation: victory 1.4s ease-out both;
+}
+
+@keyframes victory {
+  from {
+    opacity: 0;
+  }
+}

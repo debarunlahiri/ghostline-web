@@ -1,4 +1,5 @@
 import type { WeaponId } from "./arsenal";
+import { DEFAULT_BINDINGS, type Bindings } from "./controls";
 
 export type Difficulty = "rookie" | "agent" | "phantom";
 
@@ -16,12 +17,42 @@ export const QUALITY = {
 
 export type Quality = keyof typeof QUALITY;
 
+/** How many sparks, dust puffs and bullet holes are drawn. */
+export const EFFECTS = {
+  full: { label: "Full" },
+  reduced: { label: "Reduced" },
+} as const;
+
+export type EffectsDetail = keyof typeof EFFECTS;
+
+/** Vertical field of view from the hip, in degrees. */
+export const FOV_RANGE = { min: 65, max: 95 } as const;
+export const BRIGHTNESS_RANGE = { min: 0.6, max: 1.6 } as const;
+
 export interface Settings {
   quality: Quality;
+  fov: number;
+  brightness: number;
+  shadows: boolean;
+  glow: boolean;
+  effects: EffectsDetail;
+  showFps: boolean;
+  bindings: Bindings;
   mode: Mode;
   difficulty: Difficulty;
   sensitivity: number;
+  /** Multiplies the sensitivity while aiming. */
+  aimSensitivity: number;
+  invertY: boolean;
+  /** Reload an empty magazine without being asked. */
+  autoReload: boolean;
+  /** Press to go prone and again to get up, or stay prone only while held. */
+  proneMode: "toggle" | "hold";
+  crosshairSize: number;
+  crosshairDot: boolean;
   volume: number;
+  /** For the songs; game sounds have their own. */
+  musicVolume: number;
   crosshair: string;
   /** Round length in seconds. */
   duration: number;
@@ -29,10 +60,24 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   quality: "auto",
+  fov: 74,
+  brightness: 1,
+  shadows: true,
+  glow: false,
+  effects: "full",
+  showFps: false,
+  bindings: DEFAULT_BINDINGS,
   mode: "freeroam",
   difficulty: "agent",
   sensitivity: 1,
+  aimSensitivity: 1,
+  invertY: false,
+  autoReload: true,
+  proneMode: "toggle",
+  crosshairSize: 1,
+  crosshairDot: true,
   volume: 0.6,
+  musicVolume: 0.6,
   crosshair: "#5dffb0",
   duration: 180,
 };
@@ -73,13 +118,29 @@ export const starScores = (duration: number) =>
 
 /** Health does not come back on its own; each kill returns this much. */
 export const HEALTH_PER_KILL = 25;
+/** At or below this, the lights and the screen edge warn that you are losing. */
+export const LOW_HEALTH = 35;
 export type HitZone = "head" | "body" | "legs";
 
 export interface HudState {
   phase: Phase;
   mode: Mode;
   paused: boolean;
+  /** Frames drawn per second, averaged; 0 until first measured. */
+  fps: number;
   health: number;
+  armour: number;
+  /** The juggernaut's health, 0 to 1; 0 when there is none. */
+  boss: number;
+  /** The player is in the juggernaut suit. */
+  juggernaut: boolean;
+  /** Every sector has been cleared. */
+  won: boolean;
+  /** The last sector has just fallen: plays the transition. */
+  cleared: boolean;
+  /** Spare plates carried, and how far the one going in has got, 0 to 1. */
+  plates: number;
+  plating: number;
   weapon: WeaponId;
   ammo: number;
   mag: number;
@@ -94,12 +155,16 @@ export interface HudState {
   ads: boolean;
   /** Crosshair gap in CSS pixels. */
   spread: number;
-  hitMarker: { id: number; kind: "hit" | "head" | "kill" };
+  hitMarker: { id: number; kind: "hit" | "armour" | "head" | "kill" };
   /** angle: radians clockwise from straight ahead. */
   damage: { id: number; angle: number };
+  /** What the last grenade to catch you took. */
+  blast: { id: number; health: number; armour: number };
   /** Spare rounds for the held weapon; -1 means unlimited. */
   reserve: number;
   grenades: number;
+  /** Shells for the rifle's underbarrel launcher. */
+  shells: number;
   sector: number;
   sectorKills: number;
   quota: number;
@@ -115,7 +180,15 @@ export const INITIAL_HUD: HudState = {
   phase: "menu",
   mode: DEFAULT_SETTINGS.mode,
   paused: false,
+  fps: 0,
   health: 100,
+  armour: 0,
+  boss: 0,
+  juggernaut: false,
+  won: false,
+  cleared: false,
+  plates: 0,
+  plating: 0,
   weapon: "rifle",
   ammo: 30,
   mag: 30,
@@ -131,8 +204,10 @@ export const INITIAL_HUD: HudState = {
   spread: 6,
   hitMarker: { id: 0, kind: "hit" },
   damage: { id: 0, angle: 0 },
+  blast: { id: 0, health: 0, armour: 0 },
   reserve: -1,
   grenades: 3,
+  shells: 2,
   sector: 1,
   sectorKills: 0,
   quota: 4,
@@ -141,4 +216,15 @@ export const INITIAL_HUD: HudState = {
   announce: { id: 0, title: "", detail: "" },
   feed: { id: 0, text: "" },
   threat: null,
+};
+
+/** Armour takes hits in full until it is used up, as in Warzone. */
+export const ARMOUR = {
+  /** Three plates' worth worn at once. */
+  max: 150,
+  plate: 50,
+  /** Spare plates that can be carried. */
+  carry: 5,
+  /** Seconds to slot one in. */
+  seconds: 1.3,
 };

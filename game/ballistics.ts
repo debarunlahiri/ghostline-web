@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import type { WeaponSpec } from "./arsenal";
+import { METAL } from "./level/types";
 import type { Bot } from "./bots";
+import { firstBlock } from "./bots/sight";
 import type { HitZone } from "./config";
 import type { Effects } from "./effects";
 
@@ -8,6 +10,8 @@ const GRAVITY = 9.8;
 const MAX_RANGE = 150;
 /** Distance over which the tracer blends from the muzzle onto the real path. */
 const CONVERGE = 10;
+/** How far ahead the gun itself must have a clear path, for edges of cover. */
+const COVER_REACH = 2.5;
 
 /** One trigger pull, shared by every pellet it fires. */
 export interface Shot {
@@ -23,6 +27,8 @@ interface Bullet {
   travelled: number;
   muzzleOffset: THREE.Vector3;
   tail: THREE.Vector3;
+  /** Enemies already passed through. */
+  passed: Set<Bot>;
 }
 
 /** Bullets with travel time and drop, swept segment by segment each frame. */
@@ -37,7 +43,26 @@ export class Ballistics {
     direction: THREE.Vector3,
     muzzle: THREE.Vector3,
     shot: Shot,
+    solids: THREE.Box3[],
   ) {
+    // Bullets fly from the eye, which can see past an edge the gun is still
+    // behind. So the path from the gun has to be clear too.
+    const ahead = origin.clone().addScaledVector(direction, COVER_REACH);
+    const seen = firstBlock(origin, ahead, solids)?.distance ?? COVER_REACH;
+    // Right up against a wall, the bullet's own sweep hits it where aimed.
+    if (seen > 1) {
+      const aim = origin.clone().addScaledVector(direction, seen - 0.05);
+      const block =
+        firstBlock(origin, muzzle, solids) ?? firstBlock(muzzle, aim, solids);
+      if (block) {
+        this.effects.tracer(muzzle, block.point, "friendly");
+        this.effects.wallHit(
+          block.point,
+          faceNormal(block.point, block.solid),
+        );
+        return;
+      }
+    }
     this.bullets.push({
       shot,
       position: origin.clone(),
@@ -45,6 +70,7 @@ export class Ballistics {
       travelled: 0,
       muzzleOffset: muzzle.clone().sub(origin),
       tail: muzzle.clone(),
+      passed: new Set(),
     });
   }
 
@@ -62,6 +88,8 @@ export class Ballistics {
       distance: number,
       shot: Shot,
       from: THREE.Vector3,
+      /** Enemies this round went through to get here. */
+      through: number,
     ) => void,
   ) {
     for (const bot of bots) bot.group.updateMatrixWorld(true);
@@ -87,32 +115,52 @@ export class Ballistics {
       this.raycaster.set(bullet.position, direction);
       this.raycaster.far = distance;
       const meshes = bots
-        .filter((bot) => !bot.dead)
+        .filter((bot) => !bot.dead && !bullet.passed.has(bot))
         .flatMap((bot) => bot.hitMeshes);
-      const [first] = this.raycaster.intersectObjects(meshes, false);
-      if (first) distance = first.distance;
+      // Nearest first. A rifle or sniper round carries on through some of them.
+      let stopped = false;
+      for (const hit of this.raycaster.intersectObjects(meshes, false)) {
+        const bot = hit.object.userData.bot as Bot;
+        if (bullet.passed.has(bot)) continue;
+        const through = bullet.passed.size;
+        bullet.passed.add(bot);
+        this.effects.impact(hit.point, "bot");
+        const travelled = bullet.travelled + hit.distance;
+        onBot(
+          bot,
+          hit.object.userData.zone as HitZone,
+          travelled,
+          bullet.shot,
+          hit.point.clone().addScaledVector(direction, -travelled),
+          through,
+        );
+        if (through >= (bullet.shot.weapon.pierce ?? 0)) {
+          distance = hit.distance;
+          stopped = true;
+          break;
+        }
+      }
 
       const end = ray.at(distance, new THREE.Vector3());
       bullet.travelled += distance;
       const blend = Math.max(0, 1 - bullet.travelled / CONVERGE);
       const head = end.clone().addScaledVector(bullet.muzzleOffset, blend);
-      this.effects.tracer(bullet.tail, head, "friendly");
+      this.effects.tracer(
+        bullet.tail,
+        head,
+        "friendly",
+        bullet.shot.weapon.scope ? 2.5 : 1,
+      );
       bullet.tail.copy(head);
       bullet.position.copy(end);
 
-      if (first) {
-        this.effects.impact(end, "bot");
-        onBot(
-          first.object.userData.bot as Bot,
-          first.object.userData.zone as HitZone,
-          bullet.travelled,
-          bullet.shot,
-          end.clone().addScaledVector(direction, -bullet.travelled),
-        );
-        return false;
-      }
+      if (stopped) return false;
       if (struck) {
-        this.effects.wallHit(end, faceNormal(end, struck));
+        const normal = faceNormal(end, struck);
+        this.effects.wallHit(end, normal, METAL.has(struck));
+        // A shallow strike throws sparks on along the surface.
+        if (Math.abs(direction.dot(normal)) < 0.35)
+          this.effects.ricochet(end, direction.clone().reflect(normal));
         return false;
       }
       return bullet.travelled < MAX_RANGE;

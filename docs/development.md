@@ -23,7 +23,7 @@ changing framework code.
 
 | Folder | Holds |
 | --- | --- |
-| `app/` | The single page, root layout and all styles (`globals.css`) |
+| `app/` | The single page, root layout and styles (`globals.css` imports `styles/`) |
 | `components/` | React menus, HUD and controls list |
 | `game/` | The game itself, plain TypeScript and three.js (see [Architecture](architecture.md)) |
 | `docs/` | These guides |
@@ -55,6 +55,7 @@ Then play it. Worth covering after a gameplay change:
 | --- | --- |
 | Weapon damage, fire rate, recoil, falloff | `WEAPONS` in `game/arsenal.ts` |
 | Difficulty presets, health per kill, star targets | `game/config.ts` |
+| Actions and their default keys | `game/controls.ts` |
 | Enemy types and their guns | `ARCHETYPES`, `ENEMY_GUNS` in `game/enemies.ts` |
 | Sector ramp and when abilities unlock | `sectorRules` in `game/enemies.ts` |
 | Break length, combo, pickups | `game/director.ts` |
@@ -62,9 +63,9 @@ Then play it. Worth covering after a gameplay change:
 | Vault and climb heights | `game/parkour.ts` (and `CLIMB` in `game/nav.ts` for enemies) |
 | Scoring bonuses, drops, melee, spawning | `game/Game.ts` |
 | Grenade fuse and radius | `game/grenades.ts` |
-| Maps | `buildArena`, `buildDistrict` in `game/level.ts` |
-| Sounds | `Sound.build` in `game/audio.ts` |
-| HUD, menus, listed controls | `components/`, `app/globals.css` |
+| Maps | `buildArena`, `buildDistrict` in `game/level/` |
+| Sounds | `buildBank` in `game/audio/bank.ts` |
+| HUD, menus, listed controls | `components/`, `app/styles/` |
 
 When you change a number that the [gameplay guide](gameplay.md) lists, update the
 guide too.
@@ -75,8 +76,8 @@ guide too.
 
 1. Add its id to `WeaponId` and its stats to `WEAPONS` in `game/arsenal.ts`.
 2. Add it to `LOADOUT`; the position sets its number key.
-3. Build its first-person model in `buildModels` in `game/weapon.ts`.
-4. Add its gunshot in `Sound.build` in `game/audio.ts`, under the same id.
+3. Build its first-person model in `game/weapon/models/`, and add it to `buildModels` there.
+4. Add its gunshot in `buildBank` in `game/audio/bank.ts`, under the same id.
 5. Add its icon to `ICONS` in `components/Hud.tsx`.
 6. Update the key range shown in `components/Controls.tsx`.
 
@@ -87,7 +88,7 @@ Set `sector` to unlock it later.
 1. Add its id to `ArchetypeId` and its entry to `ARCHETYPES` in
    `game/enemies.ts`. `from` is the first sector it appears in.
 2. For a new gun, also add `ENEMY_GUNS`, `GUN_BLOCKS` and `GRIPS` entries.
-3. Check the type-specific rules: abilities and grenades in `game/bots.ts`, and
+3. Check the type-specific rules: abilities and grenades in `game/bots/`, and
    the alive cap in `Director.pick`.
 
 ### A control

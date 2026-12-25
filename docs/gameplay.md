@@ -35,9 +35,21 @@ These are the base values. Sectors scale them (see [Sectors](#sectors)).
 
 ## Settings
 
-Mode, difficulty and session length are chosen on the main menu. Graphics,
-sensitivity (0.2 to 3), volume and crosshair colour can also be changed while
-paused.
+Mode, difficulty and session length are chosen on the main menu. Everything else
+is in the Settings dialog, which also opens from the pause screen. Its tabs are:
+
+| Tab | Settings |
+| --- | --- |
+| Graphics | Quality, shadows, glow, effects |
+| Display | Field of view, brightness, FPS counter |
+| Mouse | Sensitivity (0.2 to 3), aiming sensitivity, invert vertical |
+| Controls | Key and mouse button bindings |
+| Crosshair | Colour, size, centre dot |
+| Audio | Volume |
+
+Each tab can be reset to its defaults.
+
+Settings are saved in the browser. Key names in this guide are the defaults.
 
 The mode, difficulty and session length cannot be changed during a round. The
 pause screen offers Restart and Main menu.
@@ -54,7 +66,7 @@ survived. A new personal best is called out. Press Y to play again.
 | --- | --- |
 | Run | 5.4 m/s |
 | Sprint | 7.4 m/s |
-| Walk (Ctrl) | 2.6 m/s |
+| Walk (Ctrl on Mac, B elsewhere) | 2.6 m/s |
 | Crouch | 2 m/s |
 | Backwards | 85% of the above |
 | Leaning | Up to 30% slower |
@@ -90,6 +102,9 @@ click made up to 0.15 s before the gun is ready still fires (not the minigun).
 Switching weapon takes 0.4 s. Switching, meleeing and throwing a grenade all
 cancel a reload.
 
+An empty magazine reloads by itself. With **Auto reload** off in Settings →
+Controls, you reload with the reload key.
+
 ### Weapon stats
 
 | Weapon | Magazine | Seconds per shot | Reload (s) | Head | Body | Legs |
@@ -117,13 +132,36 @@ the barrels turning so it is ready.
 
 In free roam you carry 5 spare magazines per weapon (2 for the minigun).
 
+**Accuracy.** The first round from a rested rifle, SMG, sidearm or minigun is
+much tighter than the ones after it. Aiming and crouching reduce both spread and
+recoil.
+
+**Piercing.** A rifle round can pass through one enemy into the next, and a
+sniper round through two. It keeps 65% of its damage each time, and a kill that
+way earns a **PIERCED** bonus. Cover always stops bullets.
+
+**Feedback.** Damage numbers float over enemies you hit, yellow for headshots.
+Grenade numbers are bigger, and a grenade that catches you shows what it took.
+Glancing shots spark off surfaces.
+
+## Prone
+
+Press **Z** to go prone, and Z, jump, crouch or sprint to get up. To stay prone
+only while Z is held, set **Prone** to Hold in Settings → Controls. Being prone is
+slow (0.8 m/s), tightens your spread, halves recoil and makes you a small target.
+
 ## Melee and grenades
 
 - **Melee** reaches 2.4 m and does 75 damage, or 180 while sliding or airborne.
 - **Grenades** bounce and explode after 1.9 s, with a 6 m radius. Walls block the
   blast. Yours do up to 190 damage to enemies and up to 45 to you. Enemy grenades
   do up to 65, and the HUD points to any that are close.
+- Hold **G** to see the arc, where it will go off and how far the blast
+  reaches. Let go to throw, or fire to call it off.
 - You start with 3 grenades and can hold 4.
+- The rifle has a **grenade launcher** under the barrel: press **T**. Its shells
+  fly fast and go off on whatever they hit, including you if it is close. You
+  start with 2 and can hold 4; grenade pickups add one.
 
 ## Enemies
 
@@ -134,11 +172,16 @@ In free roam you carry 5 spare magazines per weapon (2 for the minigun).
 | Trooper | 3 | Rifle | 110 | 1.0× | 150 |
 | Breacher | 4 | Shotgun | 150 | 1.15× | 180 |
 | Marksman | 5 | Sniper | 80 | 0.85× | 220 |
-| Heavy | 6 | Light machine gun | 280 | 0.68× | 320 |
+| Heavy | 6 | Light machine gun | 210 | 0.68× | 320 |
 | Elite | 7 | Rifle | 200 | 1.3× | 350 |
 
-Health is scaled by the sector. No more than two marksmen or two heavies are
-picked while two of that type are alive.
+Troopers (30%), breachers (35%), heavies (50%) and elites (40%) wear armour: that
+share of their health, which is hit first. It does not make them tougher. Hits on
+it show blue numbers and a blue marker, and it bursts into blue shards when it
+breaks.
+
+Health is scaled by the sector. Only one marksman and one heavy can be alive at
+a time in sectors 5 and 6, and two of each from sector 7.
 
 What they do:
 
@@ -146,35 +189,106 @@ What they do:
 - Strafe to hold their gun's preferred range and give ground if you walk up
   within 3.5 m.
 - Hit less often when you are moving faster than 3 m/s or are far away.
-- Reload when empty, and from sector 3 look for cover while doing it.
-- **Marksmen** show a red laser for 1.1 s before firing. Break line of sight or
+- In every sector, if you are crouched or prone and moving slowly, those in
+  range stop (standing, crouched or prone, changing every few seconds), react sooner and, when you are crouched, aim
+  35% better. Keep moving.
+- Fire only with a clear line from the gun. With cover in the way they lean out
+  round it, stand up over it, or shuffle along until they have an angle.
+- Lean out from a corner to shoot, showing only part of themselves.
+- **Learn your habits** during a round. Straight runs and a steady left-right
+  strafe get easier to hit, coming out on the same side gets a faster reaction,
+  and grenades are thrown ahead of you. Mix it up and they lose the thread.
+  Rookie enemies learn half as well as Phantom ones.
+- Go prone to shoot from a distance.
+- Reload when empty, looking for cover while doing it.
+- **Marksmen** show a red laser for 1.4 s before firing. Break line of sight or
   move.
-- Climb after you if you are up high. From sector 2 they also climb, drop and
+- Climb after you if you are up high. They also climb, drop and
   leap on their routes.
-- Dodge-roll from sector 3, slide in from sector 4 (short-range guns) and jump
-  from sector 5. Heavies and marksmen do none of these.
-- Troopers, breachers and elites throw grenades from sector 4.
+- Dodge-roll, slide in (short-range guns) and jump, from sector 1. Heavies and
+  marksmen do none of these.
+- Fall back to cover for a few seconds when first badly hurt.
+- Troopers, breachers and elites throw grenades.
 
 An enemy that has not seen you for 8 s and is over 18 m away, or has not seen you
 for 16 s, is removed and replaced nearby.
 
 ## Sectors
 
-Kill the quota to clear a sector. A 4 s break follows, then the next one starts.
+Kill the quota to clear a sector. An 8 s break follows, then the next one starts.
 Clearing restores full health and spare ammo and gives 2 grenades.
 
 | Sector | Kills needed | New | Headline |
 | --- | --- | --- | --- |
 | 1 | 4 | Grunts | Light patrol |
-| 2 | 6 | Runners, enemy climbing | Runners can climb |
-| 3 | 8 | Troopers, dodging, cover, minigun | Riflemen who dodge |
-| 4 | 10 | Breachers, sliding, grenades | Breachers slide in with grenades |
+| 2 | 6 | Runners | Fast runners |
+| 3 | 8 | Troopers, grenades, minigun | Riflemen who dodge |
+| 4 | 10 | Breachers | Breachers slide in with grenades |
 | 5 | 12 | Marksmen, jumping | Marksmen: watch for lasers |
-| 6 | 14 | Heavies | Heavy armour |
-| 7 | 16 | Elites | Elite squad |
-| 8+ | 18 | | Elite squad |
+| 6 | 13 | Heavies | Heavy armour |
+| 7 | 13 | Elites | Elite squad |
+| 8+ | 14, then one more each sector, up to 18 | | Elite squad |
+| 9 | 1 | Juggernaut | One enemy |
+| 10 | 60 | You wear the suit | Horde |
 
-With `n` = sector − 1, the difficulty values scale like this:
+**Sector 9 is the juggernaut.** It fights alone: very large, slow, with 5000
+health, three quarters of it armour, and a minigun it fires in long streams. It cannot be staggered or pushed back. As a
+boss it also:
+
+- Throws **three grenades at once**, spread side by side.
+- **Slams the ground** if you get within a few metres. It glows and warns you
+  first; get back or behind cover within a second.
+- Becomes **enraged** at half: it moves faster, pauses less, hits harder and
+  throws more often.
+
+Each
+time it loses another fifth, ammo, two armour plates and a grenade drop near you,
+with health every second time.
+
+**In sector 10 you are the juggernaut.** You get a minigun that never runs dry,
+full health and armour, and take only a fifth of the damage. Each grenade you
+throw becomes three, and melee slams everything within a few metres, every 3 s.
+You cannot sprint, go prone or change weapon. Up to 22 enemies come at you at once
+(12 on Low quality). Clear 60 to take it off.
+
+Sector 10 has its own songs: put up to four at `public/sector10/1.mp3` to
+`4.mp3`. Each visit plays one of them once, shuffled, and none repeats until all
+have been heard.
+
+When the last enemy falls, the title card holds for a few seconds, the fight
+song fades and the view dips to black. Clearing sector 10 sets off a 36 second show: lights and fireworks on the beat
+of a song, a band of light sweeping from side to side and disco beams swinging
+overhead. A crowd of enemies dances to it around you: moonwalking, breakdancing,
+spinning on their heads, flossing and doing the robot. That wins the round. A congratulations screen follows, where you can
+share your result or go back to the main menu.
+Sharing draws a card with your score and stats, to copy, download or post to X,
+WhatsApp or LinkedIn.
+
+Once the game is online, one click opens the site with your message and a link
+to `/share`, which shows the card under the post by itself. When playing on your
+own computer there is no link to give; set `NEXT_PUBLIC_SITE_URL` to the public
+address if you have one.
+
+The song is not included: put your own at `public/finale.mp3`, and adjust its
+tempo in `game/audio/finale.ts`. Without one the show runs silently.
+
+Each sector also has a theme with its own sky, haze and light, and most have a
+twist. They repeat from sector 8. In the timed training bay only the haze and
+soft light change.
+
+| Sector | Theme | Twist |
+| --- | --- | --- |
+| 1 | Dusk | None |
+| 2 | Night raid | Reaction × 1.3, damage × 1.2 |
+| 3 | Toxic haze | Thick fog, enemy accuracy × 0.75 |
+| 4 | Sunrise rush | Speed × 1.2, enemy health × 0.85 |
+| 5 | Low gravity | Your gravity × 0.7, enemy accuracy × 0.75 |
+| 6 | Whiteout | Enemy health × 1.05, speed × 0.85 |
+| 7 | Red alert | 3 more enemies at once, health × 0.75 |
+
+With `n` = sector − 1 up to sector 4, and 3 + 0.4 × (sector − 4) after it, the
+difficulty values scale like this, before the twist. In sectors 5 and 6, enemy
+health is a further × 1.12:
 
 | Value | Formula |
 | --- | --- |
@@ -218,14 +332,27 @@ The **combo** rises by one for each kill within 4.5 s of the last, up to ×5.
 
 ## Health and supplies
 
+When a sector is cleared, the lit strips dance until the next one starts. Six
+dances take turns: rainbow, chase, swap, heartbeat, sweep and shimmer.
+
+At 35 health or less, the lit strips turn red and beat, and a red glow pulses
+round the edge of the screen.
+
 Health is 100. It does not regenerate. A kill returns 25; clearing a sector
 restores it all.
 
-A killed enemy may drop one item. Walk over it to collect; it disappears after
-25 s, and you only pick it up if you can use it.
+**Armour** works as in Warzone. Walk over a plate to carry it, up to 5. Press
+**F** to slot one in, which takes 1.3 s; hold F to keep going. Each plate is 50
+armour and you can wear three. Armour takes bullet and grenade damage in full
+until it is gone, and does nothing against falls. Firing, reloading, meleeing,
+throwing or switching weapon abandons the plate going in. You start with none.
+
+A killed enemy may drop one item, and an armour plate besides. Walk over it to collect; it disappears after
+25 s, and you only pick it up if you can use it. A message names what you got, or says that you are already full.
 
 | Drop | Chance | Gives |
 | --- | --- | --- |
 | Health | 35%, only when you are under 60 | 35 health |
+| Armour | Always from enemies who wore armour; at least every second kill otherwise | 1 plate |
 | Ammo | 20% when under 60 health, otherwise 55% | One magazine per weapon, at most 50 rounds each (free roam only) |
 | Grenade | 10% | 1 grenade |

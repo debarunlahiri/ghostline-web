@@ -1,0 +1,22 @@
+/* ---------- Icons ---------- */
+
+.dialog nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.field-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.field-name > svg {
+  font-size: 16px;
+  color: #7b8cff;
+}
+
+.best svg {
+  color: #ffd23f;
+}

@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import { findLedge, findWall, type Ledge } from "./parkour";
+import type { Action } from "./controls";
 
 const RADIUS = 0.35;
 const HEIGHT = 1.8;
 const CROUCH_HEIGHT = 1.3;
+const PRONE_HEIGHT = 0.55;
+const PRONE_SPEED = 0.8;
 const RUN_SPEED = 5.4;
 const SPRINT_SPEED = 7.4;
 const WALK_SPEED = 2.6;
@@ -58,6 +61,8 @@ export interface PlayerEvents {
 }
 
 export class Player {
+  /** Multiplies gravity; some sectors are lighter. */
+  gravity = 1;
   /** Feet position. */
   readonly position = new THREE.Vector3();
   readonly velocity = new THREE.Vector3();
@@ -69,6 +74,10 @@ export class Player {
   dip = 0;
   grounded = true;
   crouching = false;
+  /** Stay prone only while the key is held, instead of toggling. */
+  holdProne = false;
+  /** Lying flat on the front. Counts as crouching too. */
+  prone = false;
   sliding = false;
   sprinting = false;
   /** -1 leaning fully left, 1 fully right. */
@@ -102,6 +111,7 @@ export class Player {
   private slideTime = 0;
   private slideCooldown = 0;
   private crouchPressed = false;
+  private pronePressed = false;
   private sprintPressed = false;
   /** Set by a slide cancel: stand up even though the key is still held. */
   private ignoreCrouch = false;
@@ -127,6 +137,8 @@ export class Player {
     this.jumpBuffer = 0;
     this.grounded = true;
     this.crouching = false;
+    this.prone = false;
+    this.pronePressed = false;
     this.sliding = false;
     this.sprinting = false;
     this.sprintPressed = false;
@@ -154,13 +166,15 @@ export class Player {
   }
 
   /** The eye with head bob and landing dip, for rendering only. */
-  get cameraPosition() {
-    const sway = Math.cos(this.stride) * 0.022 * this.bobAmount;
-    const lift = Math.abs(Math.sin(this.stride)) * 0.045 * this.bobAmount;
+  /** `motion` scales the bob and landing dip; aiming turns it down. */
+  cameraPosition(motion: number) {
+    const bob = this.bobAmount * motion;
+    const sway = Math.cos(this.stride) * 0.022 * bob;
+    const lift = Math.abs(Math.sin(this.stride)) * 0.045 * bob;
     const camera = this.eye;
     camera.x += Math.cos(this.yaw) * sway;
     camera.z -= Math.sin(this.yaw) * sway;
-    camera.y += lift + this.dip;
+    camera.y += lift + this.dip * motion;
     return camera;
   }
 
@@ -177,6 +191,10 @@ export class Player {
     this.crouchPressed = true;
   }
 
+  pressProne() {
+    this.pronePressed = true;
+  }
+
   pressSprint() {
     this.sprintPressed = true;
   }
@@ -188,7 +206,7 @@ export class Player {
   /** canSprint is false while firing or aiming, which drop you out of a sprint. */
   update(
     dt: number,
-    keys: Set<string>,
+    keys: Set<Action>,
     solids: THREE.Box3[],
     mobility: number,
     canSprint: boolean,
@@ -202,13 +220,13 @@ export class Player {
     };
     this.rollWindow -= dt;
     if (this.crouchPressed && !this.grounded) this.rollWindow = ROLL_WINDOW;
-    this.jumpHeld = keys.has("Space");
+    this.jumpHeld = keys.has("jump");
     if (this.traversal === "vault" || this.traversal === "climb") {
       this.traverse(dt);
       return events;
     }
-    const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
-    const strafe = Number(keys.has("KeyD")) - Number(keys.has("KeyA"));
+    const forward = Number(keys.has("forward")) - Number(keys.has("back"));
+    const strafe = Number(keys.has("right")) - Number(keys.has("left"));
     const sin = Math.sin(this.yaw);
     const cos = Math.cos(this.yaw);
     const wish = new THREE.Vector2(
@@ -224,14 +242,18 @@ export class Player {
         this.progress = 0;
       }
     }
+    this.updateProne(keys, solids);
     events.slid = this.updateSlide(dt, keys, mobility);
     const wantsCrouch =
-      this.sliding || (keys.has("KeyC") && !this.ignoreCrouch);
+      this.prone ||
+      this.sliding ||
+      (keys.has("crouch") && !this.ignoreCrouch);
     if (wantsCrouch) this.crouching = true;
     else if (this.crouching && !this.collides(this.position, HEIGHT, solids))
       this.crouching = false;
-    const stance =
-      this.sliding || rolling
+    const stance = this.prone
+      ? PRONE_HEIGHT
+      : this.sliding || rolling
         ? SLIDE_HEIGHT
         : this.crouching
           ? CROUCH_HEIGHT
@@ -239,17 +261,19 @@ export class Player {
     this.height = THREE.MathUtils.damp(this.height, stance, 14, dt);
     this.updateLean(dt, keys, solids);
 
-    const shift = keys.has("ShiftLeft") || keys.has("ShiftRight");
-    const slow = keys.has("ControlLeft") || keys.has("ControlRight");
+    const shift = keys.has("sprint");
+    const slow = keys.has("walk");
     this.sprinting =
       canSprint && shift && !slow && forward > 0 && !this.crouching;
-    let top = this.crouching
-      ? CROUCH_SPEED
-      : slow
-        ? WALK_SPEED
-        : this.sprinting
-          ? SPRINT_SPEED
-          : RUN_SPEED;
+    let top = this.prone
+      ? PRONE_SPEED
+      : this.crouching
+        ? CROUCH_SPEED
+        : slow
+          ? WALK_SPEED
+          : this.sprinting
+            ? SPRINT_SPEED
+            : RUN_SPEED;
     top *= mobility * (1 - Math.abs(this.lean) * 0.3);
     if (forward < 0) top *= BACKPEDAL;
 
@@ -309,7 +333,8 @@ export class Player {
       }
     }
     this.updateWall(dt, forward, solids);
-    this.velocity.y -= (this.wall !== 0 ? WALL_GRAVITY : GRAVITY) * dt;
+    this.velocity.y -=
+      (this.wall !== 0 ? WALL_GRAVITY : GRAVITY) * this.gravity * dt;
 
     const wasAirborne = !this.grounded;
     const fallSpeed = -this.velocity.y;
@@ -440,14 +465,40 @@ export class Player {
     this.spentWall.copy(this.wallNormal);
   }
 
+  /**
+   * Drops to the ground and gets up again. Jump, crouch and sprint also get up,
+   * if there is headroom for it.
+   */
+  private updateProne(keys: Set<Action>, solids: THREE.Box3[]) {
+    const pressed = this.pronePressed;
+    this.pronePressed = false;
+    if (this.traversal) return;
+    if (!this.prone) {
+      if (!pressed || !this.grounded) return;
+      this.endSlide();
+      this.prone = true;
+      return;
+    }
+    // Holding: letting go gets up. Toggling: pressing again does.
+    const done = this.holdProne ? !keys.has("prone") : pressed;
+    const rise =
+      done || this.jumpBuffer > 0 || this.crouchPressed || this.sprintPressed;
+    if (!rise || this.collides(this.position, CROUCH_HEIGHT, solids)) return;
+    this.prone = false;
+    // The press that got you up does nothing else.
+    this.jumpBuffer = 0;
+    this.crouchPressed = false;
+    this.sprintPressed = false;
+  }
+
   /** Starts, cancels and finishes slides. Returns true when one begins. */
-  private updateSlide(dt: number, keys: Set<string>, mobility: number) {
+  private updateSlide(dt: number, keys: Set<Action>, mobility: number) {
     const pressed = this.crouchPressed;
     const sprintPressed = this.sprintPressed;
     this.crouchPressed = false;
     this.sprintPressed = false;
     this.slideCooldown -= dt;
-    if (!keys.has("KeyC")) this.ignoreCrouch = false;
+    if (!keys.has("crouch")) this.ignoreCrouch = false;
 
     if (this.sliding) {
       this.slideTime += dt;
@@ -501,11 +552,11 @@ export class Player {
   }
 
   /** Q and E lean the head out, stopping short of walls. */
-  private updateLean(dt: number, keys: Set<string>, solids: THREE.Box3[]) {
+  private updateLean(dt: number, keys: Set<Action>, solids: THREE.Box3[]) {
     const wanted =
-      this.sliding || this.sprinting
+      this.sliding || this.sprinting || this.prone
         ? 0
-        : Number(keys.has("KeyE")) - Number(keys.has("KeyQ"));
+        : Number(keys.has("leanRight")) - Number(keys.has("leanLeft"));
     const head = new THREE.Vector3(
       this.position.x,
       this.position.y + this.height - 0.15,
@@ -596,7 +647,11 @@ export class Player {
   ) {
     if (amount === 0) return;
     this.position[axis] += amount;
-    const height = this.crouching ? CROUCH_HEIGHT : HEIGHT;
+    const height = this.prone
+      ? PRONE_HEIGHT
+      : this.crouching
+        ? CROUCH_HEIGHT
+        : HEIGHT;
     for (const solid of solids) {
       if (!solid.intersectsBox(this.bounds(this.position, height))) continue;
       // Kerbs and stairs are walked up, not bumped into.

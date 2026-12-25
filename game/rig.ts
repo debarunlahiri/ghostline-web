@@ -233,6 +233,57 @@ export class Rig {
     }
   }
 
+  /**
+   * Straps a bomb suit over the body: slabs of plate that can be shot, and
+   * lights that cannot.
+   */
+  bulk(armour: THREE.Material, glow: THREE.Material, owner: unknown) {
+    const plate = (
+      parent: THREE.Object3D,
+      size: [number, number, number],
+      at: [number, number, number],
+      zone: HitZone,
+    ) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), armour);
+      mesh.position.set(...at);
+      mesh.userData.zone = zone;
+      mesh.userData.bot = owner;
+      parent.add(mesh);
+      this.hitMeshes.push(mesh);
+    };
+    const light = (
+      parent: THREE.Object3D,
+      size: [number, number, number],
+      at: [number, number, number],
+    ) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...size), glow);
+      mesh.position.set(...at);
+      parent.add(mesh);
+    };
+    // Breastplate, back tank and a high collar round the neck.
+    plate(this.chest, [0.46, 0.34, 0.1], [0, 0.07, 0.16], "body");
+    plate(this.chest, [0.4, 0.4, 0.18], [0, 0.08, -0.24], "body");
+    plate(this.chest, [0.34, 0.1, 0.3], [0, 0.26, -0.02], "body");
+    plate(this.spine, [0.36, 0.14, 0.3], [0, 0.04, 0], "body");
+    light(this.chest, [0.1, 0.1, 0.02], [0, 0.08, 0.22]);
+    for (const [arm, side] of [
+      [this.armL, 1],
+      [this.armR, -1],
+    ] as const) {
+      plate(arm.upper, [0.24, 0.16, 0.26], [side * 0.05, 0.02, 0], "body");
+      plate(arm.lower, [0.14, 0.2, 0.14], [0, -0.14, 0], "body");
+    }
+    for (const leg of [this.legL, this.legR]) {
+      plate(leg.upper, [0.2, 0.26, 0.2], [0, -0.2, 0.02], "legs");
+      plate(leg.lower, [0.17, 0.3, 0.17], [0, -0.26, 0.02], "legs");
+    }
+    plate(this.hips, [0.22, 0.2, 0.08], [0, -0.1, 0.13], "body");
+    // A closed helmet with a slit that shows where it is looking.
+    plate(this.head, [0.3, 0.2, 0.08], [0, 0.04, 0.12], "head");
+    plate(this.head, [0.34, 0.08, 0.32], [0, 0.2, 0], "head");
+    light(this.head, [0.2, 0.035, 0.02], [0, 0.085, 0.17]);
+  }
+
   apply(pose: Pose) {
     this.tumble.rotation.x = pose.spin;
     this.hips.position.copy(pose.hips);

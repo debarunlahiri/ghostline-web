@@ -1,25 +1,31 @@
 import * as THREE from "three";
+import { formatNumber } from "./format";
 
 interface Particle {
-  object: THREE.Mesh;
+  object: THREE.Object3D;
   velocity: THREE.Vector3;
   life: number;
   gravity: number;
   /** Scale added per second. */
   grow: number;
   /** Set for particles that own a material that fades out. */
-  fade?: THREE.MeshBasicMaterial;
+  fade?: THREE.Material;
   /** Casings bounce off surfaces; the callback runs on the first bounce. */
   bounce?: () => void;
   bounced?: boolean;
 }
 
 const MAX_HOLES = 120;
+const REDUCED_HOLES = 30;
 
 /** Tracers, sparks, dust, bullet holes and ejected casings. */
 export class Effects {
   private particles: Particle[] = [];
   private holes: THREE.Mesh[] = [];
+  /** The number floating over each enemy, so that quick hits add up. */
+  private readonly numbers = new WeakMap<object, DamageNumber>();
+  /** Draws fewer particles and keeps fewer bullet holes. */
+  reduced = false;
   private readonly sparkGeometry = new THREE.BoxGeometry(0.025, 0.025, 0.025);
   private readonly tracerGeometry = new THREE.BoxGeometry(0.012, 0.012, 1);
   private readonly puffGeometry = new THREE.SphereGeometry(0.05, 8, 6);
@@ -35,6 +41,7 @@ export class Effects {
     bot: unlit(0xff3a3a),
     friendly: unlit(0xffd080),
     enemy: unlit(0xff5a2a),
+    armour: unlit(0x4db8ff),
     casing: new THREE.MeshStandardMaterial({
       color: 0xd9a441,
       metalness: 0.8,
@@ -49,18 +56,23 @@ export class Effects {
 
   constructor(private readonly scene: THREE.Scene) {}
 
-  tracer(from: THREE.Vector3, to: THREE.Vector3, kind: "friendly" | "enemy") {
+  tracer(
+    from: THREE.Vector3,
+    to: THREE.Vector3,
+    kind: "friendly" | "enemy",
+    width = 1,
+  ) {
     const length = from.distanceTo(to);
     if (length < 0.3) return;
     const mesh = new THREE.Mesh(this.tracerGeometry, this.materials[kind]);
     mesh.position.copy(from).lerp(to, 0.5);
     mesh.lookAt(to);
-    mesh.scale.z = length;
-    this.add(mesh, { life: 0.045 });
+    mesh.scale.set(width, width, length);
+    this.add(mesh, { life: width > 1 ? 0.12 : 0.045 });
   }
 
   impact(point: THREE.Vector3, kind: "wall" | "bot", normal?: THREE.Vector3) {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < (this.reduced ? 3 : 8); i++) {
       const mesh = new THREE.Mesh(this.sparkGeometry, this.materials[kind]);
       mesh.position.copy(point);
       const velocity = new THREE.Vector3()
@@ -76,9 +88,12 @@ export class Effects {
   }
 
   /** Sparks, a drifting dust puff and a lasting bullet hole. */
-  wallHit(point: THREE.Vector3, normal: THREE.Vector3) {
+  wallHit(point: THREE.Vector3, normal: THREE.Vector3, metal = false) {
     this.impact(point, "wall", normal);
-    this.puff(point, normal.clone().multiplyScalar(0.35), 0.3);
+    // Metal throws a second spray of sparks and raises less dust.
+    if (metal) this.impact(point, "wall", normal);
+    if (!this.reduced && !metal)
+      this.puff(point, normal.clone().multiplyScalar(0.35), 0.3);
 
     const hole = new THREE.Mesh(this.holeGeometry, this.materials.hole);
     hole.position.copy(point).addScaledVector(normal, 0.004);
@@ -86,11 +101,78 @@ export class Effects {
     hole.scale.setScalar(0.8 + Math.random() * 0.5);
     this.scene.add(hole);
     this.holes.push(hole);
-    if (this.holes.length > MAX_HOLES) this.holes.shift()!.removeFromParent();
+    const limit = this.reduced ? REDUCED_HOLES : MAX_HOLES;
+    while (this.holes.length > limit) this.holes.shift()!.removeFromParent();
+  }
+
+  /** Sparks and a short streak where a glancing round skips off. */
+  ricochet(point: THREE.Vector3, direction: THREE.Vector3) {
+    const reach = 0.8 + Math.random() * 1.4;
+    this.tracer(
+      point,
+      point.clone().addScaledVector(direction, reach),
+      "friendly",
+    );
+    for (let i = 0; i < (this.reduced ? 2 : 5); i++) {
+      const mesh = new THREE.Mesh(this.sparkGeometry, this.materials.wall);
+      mesh.position.copy(point);
+      const velocity = new THREE.Vector3()
+        .randomDirection()
+        .addScaledVector(direction, 3)
+        .multiplyScalar(2);
+      this.add(mesh, { velocity, life: 0.2, gravity: 9 });
+    }
+  }
+
+  /** Shows the damage done to a target, adding to a number still fresh. */
+  damageNumber(
+    target: DamageTarget,
+    damage: number,
+    head: boolean,
+    armoured = false,
+    /** A grenade's number is bigger and stays until the smoke clears. */
+    blast = false,
+  ) {
+    const last = this.numbers.get(target);
+    const fresh =
+      last && this.particles.some((p) => p.object === last.sprite && p.life > 0.45);
+    const total = damage + (fresh ? last.total : 0);
+    const headed = head || (fresh ? last.head : false);
+    if (fresh) this.expire(last.sprite);
+
+    const sprite = numberSprite(
+      Math.round(total),
+      headed,
+      armoured,
+    );
+    sprite.position.copy(target.position);
+    sprite.position.y += 1.95;
+    // Over the smoke and sparks, which are see-through too.
+    sprite.renderOrder = 10;
+    if (blast) sprite.scale.multiplyScalar(1.5);
+    this.add(sprite, {
+      velocity: new THREE.Vector3(0, 0.7, 0),
+      life: blast ? 1.4 : 0.7,
+      fade: sprite.material,
+    });
+    this.numbers.set(target, { sprite, total, head: headed });
+  }
+
+  /** A burst of blue shards as the last of an enemy's armour goes. */
+  armourBreak(point: THREE.Vector3) {
+    for (let i = 0; i < (this.reduced ? 8 : 20); i++) {
+      const mesh = new THREE.Mesh(this.sparkGeometry, this.materials.armour);
+      mesh.position.copy(point);
+      mesh.scale.setScalar(1.5 + Math.random());
+      const velocity = new THREE.Vector3()
+        .randomDirection()
+        .multiplyScalar(2 + Math.random() * 3);
+      this.add(mesh, { velocity, life: 0.35, gravity: 9 });
+    }
   }
 
   explosion(point: THREE.Vector3) {
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < (this.reduced ? 14 : 36); i++) {
       const mesh = new THREE.Mesh(
         this.sparkGeometry,
         this.materials[i % 2 ? "wall" : "enemy"],
@@ -107,7 +189,7 @@ export class Effects {
         gravity: 12,
       });
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (this.reduced ? 3 : 9); i++) {
       const drift = new THREE.Vector3().randomDirection().multiplyScalar(1.6);
       drift.y = Math.abs(drift.y) + 0.5;
       this.puff(point, drift, 0.55);
@@ -197,7 +279,7 @@ export class Effects {
   }
 
   private add(
-    object: THREE.Mesh,
+    object: THREE.Object3D,
     options: Partial<Omit<Particle, "object">> & { life: number },
   ) {
     this.scene.add(object);
@@ -212,8 +294,58 @@ export class Effects {
 
   private remove(particle: Particle) {
     particle.object.removeFromParent();
-    particle.fade?.dispose();
+    const { fade } = particle;
+    if (!fade) return;
+    if (fade instanceof THREE.SpriteMaterial) fade.map?.dispose();
+    fade.dispose();
   }
+
+  private expire(object: THREE.Object3D) {
+    const index = this.particles.findIndex((p) => p.object === object);
+    if (index < 0) return;
+    this.remove(this.particles[index]);
+    this.particles.splice(index, 1);
+  }
+}
+
+interface DamageTarget {
+  position: THREE.Vector3;
+}
+
+interface DamageNumber {
+  sprite: THREE.Sprite;
+  total: number;
+  head: boolean;
+}
+
+/** A number that stays the same size on screen however far off it is. */
+function numberSprite(value: number, head: boolean, armoured: boolean) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 64;
+  const context = canvas.getContext("2d")!;
+  context.font = `bold ${head ? 52 : 44}px system-ui, sans-serif`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.lineWidth = 7;
+  context.strokeStyle = "#120c0a";
+  context.strokeText(String(value), 64, 34);
+  // Blue wins over yellow: it says what was hit.
+  context.fillStyle = armoured ? "#4db8ff" : head ? "#ffd23f" : "#ffffff";
+  context.fillText(formatNumber(value), 64, 34);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: texture,
+      transparent: true,
+      depthTest: false,
+      sizeAttenuation: false,
+      toneMapped: false,
+    }),
+  );
+  sprite.scale.set(0.09, 0.045, 1);
+  return sprite;
 }
 
 /** Full-brightness colour that ignores lights and tone mapping. */

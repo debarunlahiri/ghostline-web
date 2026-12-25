@@ -1,5 +1,7 @@
 "use client";
 
+import { config } from "@fortawesome/fontawesome-svg-core";
+import "@fortawesome/fontawesome-svg-core/styles.css";
 import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_SETTINGS,
@@ -7,9 +9,12 @@ import {
   type HudState,
   type Settings,
 } from "@/game/config";
+import { loadBindings } from "@/game/controls";
 import { Game } from "@/game/Game";
 import Hud from "./Hud";
 import { MainMenu, PauseScreen, Results } from "./Menus";
+
+config.autoAddCss = false;
 
 const SETTINGS_KEY = "ghostline.settings";
 // One-minute timed rounds keep the original key so earlier best scores survive.
@@ -64,6 +69,7 @@ export default function GhostlineGame() {
     } catch {
       // Ignore a corrupt entry.
     }
+    saved = { ...saved, bindings: loadBindings(saved.bindings) };
     setSettings(saved);
     game.current.updateSettings(saved);
     setBest(Number(read(bestKey(saved))) || 0);
@@ -97,7 +103,16 @@ export default function GhostlineGame() {
   return (
     <main className="app">
       <div ref={stage} className="stage" />
-      {inRound && <Hud hud={hud} crosshair={settings.crosshair} />}
+      {inRound && <Hud
+          hud={hud}
+          crosshair={{
+            colour: settings.crosshair,
+            size: settings.crosshairSize,
+            dot: settings.crosshairDot,
+          }}
+          showFps={settings.showFps}
+          bindings={settings.bindings}
+        />}
       {inRound && hud.paused && (
         <PauseScreen
           onResume={() => game.current?.resume()}
@@ -121,6 +136,7 @@ export default function GhostlineGame() {
           hud={hud}
           best={best}
           newBest={newBest}
+          restartKey={settings.bindings.restart}
           onRestart={play}
           onQuit={() => game.current?.quit()}
         />

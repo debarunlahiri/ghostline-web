@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { WeaponId } from "./arsenal";
 import { DIFFICULTY, type Difficulty } from "./config";
+import { themeFor } from "./themes";
 import type { Grips } from "./rig";
 
 export type EnemyGunId =
@@ -9,7 +10,8 @@ export type EnemyGunId =
   | "rifle"
   | "shotgun"
   | "sniper"
-  | "lmg";
+  | "lmg"
+  | "minigun";
 export type ArchetypeId =
   | "grunt"
   | "runner"
@@ -17,6 +19,7 @@ export type ArchetypeId =
   | "breacher"
   | "marksman"
   | "heavy"
+  | "juggernaut"
   | "elite";
 
 export interface EnemyGun {
@@ -100,17 +103,32 @@ export const ENEMY_GUNS: Record<EnemyGunId, EnemyGun> = {
   sniper: {
     id: "sniper",
     sound: "sniper",
-    damage: 34,
+    damage: 24,
     pellets: 1,
     burst: [1, 1],
     interval: 1,
-    pause: 1.6,
+    pause: 2.2,
     mag: 4,
     reload: 2.6,
     accuracy: 1.5,
     range: 24,
     reach: 70,
-    windup: 1.1,
+    windup: 1.4,
+  },
+  minigun: {
+    id: "minigun",
+    sound: "minigun",
+    damage: 5,
+    pellets: 1,
+    // Long streams with a breather between, the time to get out and shoot back.
+    burst: [24, 40],
+    interval: 0.06,
+    pause: 1.5,
+    mag: 200,
+    reload: 4.5,
+    accuracy: 0.5,
+    range: 16,
+    reach: 45,
   },
   lmg: {
     id: "lmg",
@@ -137,6 +155,8 @@ export interface Archetype {
   size: number;
   cloth: number;
   armour: number;
+  /** Share of its health that is armour, shown in blue when hit. */
+  plate?: number;
   score: number;
   /** First sector it appears in. */
   from: number;
@@ -176,6 +196,7 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
     size: 1,
     cloth: 0x7d8565,
     armour: 0x49522f,
+    plate: 0.3,
     score: 150,
     from: 3,
   },
@@ -188,6 +209,7 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
     size: 1.04,
     cloth: 0xa98255,
     armour: 0x8a4a1c,
+    plate: 0.35,
     score: 180,
     from: 4,
   },
@@ -207,11 +229,12 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
     id: "heavy",
     name: "Heavy",
     gun: "lmg",
-    health: 280,
+    health: 210,
     speed: 0.68,
     size: 1.14,
     cloth: 0x77666a,
     armour: 0x2a2226,
+    plate: 0.5,
     score: 320,
     from: 6,
   },
@@ -224,8 +247,23 @@ export const ARCHETYPES: Record<ArchetypeId, Archetype> = {
     size: 1.02,
     cloth: 0xc8c2bd,
     armour: 0x9a1420,
+    plate: 0.4,
     score: 350,
     from: 7,
+  },
+  juggernaut: {
+    id: "juggernaut",
+    name: "Juggernaut",
+    gun: "minigun",
+    health: 5000,
+    speed: 0.6,
+    size: 1.7,
+    cloth: 0x4a4a3a,
+    armour: 0x1f2a18,
+    plate: 0.75,
+    score: 3000,
+    // Never in the ordinary mix; it has a sector to itself.
+    from: Infinity,
   },
 };
 
@@ -241,24 +279,23 @@ export interface SectorRules {
   health: number;
   speed: number;
   roster: ArchetypeId[];
-  parkour: boolean;
-  dodge: boolean;
-  slide: boolean;
-  jump: boolean;
-  grenades: boolean;
-  cover: boolean;
   headline: string;
 }
 
 const HEADLINES = [
   "Light patrol",
-  "Runners can climb",
+  "Fast runners",
   "Riflemen who dodge",
   "Breachers slide in with grenades",
   "Marksmen: watch for lasers",
   "Heavy armour",
   "Elite squad",
 ];
+
+/** The sector where a juggernaut fights alone. */
+export const JUGGERNAUT_SECTOR = 9;
+/** And the one where the player wears the suit. */
+export const SUIT_SECTOR = 10;
 
 /** How hard a sector is. Everything ramps, then levels off. */
 export function sectorRules(
@@ -267,6 +304,8 @@ export function sectorRules(
 ): SectorRules {
   const base = DIFFICULTY[difficulty];
   const step = sector - 1;
+  // Full steps up to sector 4, then less than half as steep.
+  const ramp = Math.min(step, 3) + Math.max(0, step - 3) * 0.4;
   const unlocked = (Object.values(ARCHETYPES) as Archetype[]).filter(
     (type) => type.from <= sector,
   );
@@ -276,31 +315,58 @@ export function sectorRules(
     const weight =
       type.id === "grunt"
         ? Math.max(1, 5 - step)
-        : fresh === 0
-          ? 4
-          : type.id === "marksman"
-            ? 1
-            : 2;
+        : type.id === "marksman"
+          ? 1
+          : type.id === "heavy"
+            ? 2
+            : fresh === 0
+              ? 4
+              : 2;
     return Array.from({ length: weight }, () => type.id);
   });
-  return {
+  // Sectors 5 and 6 take one more kill from tougher enemies, to make up for
+  // rounds that pierce and a sharper first shot.
+  const hardened = sector === 5 || sector === 6;
+  const theme = themeFor(sector);
+  const twist = theme.enemies;
+  const rules: SectorRules = {
     sector,
-    quota: Math.min(4 + step * 2, 18),
-    count: Math.min(base.bots + Math.floor(step * 0.8), 11),
-    reaction: Math.max(0.22, base.reaction * 1.3 * 0.9 ** step),
-    accuracy: Math.min(0.75, base.accuracy * 0.7 + step * 0.04),
-    damage: base.damage * Math.min(1.7, 1 + step * 0.07),
-    health: Math.min(1.9, 1 + step * 0.08),
-    speed: base.speed * Math.min(1.45, 0.85 + step * 0.06),
+    quota:
+      Math.min(4 + Math.min(step, 3) * 2 + Math.max(0, step - 3), 18) +
+      (hardened ? 1 : 0),
+    count: Math.min(base.bots + Math.floor(ramp * 0.8), 11),
+    reaction: Math.max(0.22, base.reaction * 1.3 * 0.9 ** ramp),
+    accuracy: Math.min(0.75, base.accuracy * 0.7 + ramp * 0.04),
+    damage: base.damage * Math.min(1.7, 1 + ramp * 0.07),
+    health: Math.min(1.9, 1 + ramp * 0.08) * (hardened ? 1.12 : 1),
+    speed: base.speed * Math.min(1.45, 0.85 + ramp * 0.06),
     roster,
-    parkour: sector >= 2,
-    dodge: sector >= 3,
-    slide: sector >= 4,
-    grenades: sector >= 4,
-    cover: sector >= 3,
-    jump: sector >= 5,
     headline: HEADLINES[Math.min(step, HEADLINES.length - 1)],
   };
+  // The sector's theme bends the numbers.
+  rules.count = Math.min(11, rules.count + theme.extra);
+  rules.reaction *= twist.reaction ?? 1;
+  rules.accuracy *= twist.accuracy ?? 1;
+  rules.damage *= twist.damage ?? 1;
+  rules.health *= twist.health ?? 1;
+  rules.speed *= twist.speed ?? 1;
+  if (theme.twist)
+    rules.headline = `${theme.name}. ${theme.twist} ${rules.headline}.`;
+  if (sector === JUGGERNAUT_SECTOR) {
+    rules.quota = rules.count = 1;
+    rules.roster = ["juggernaut"];
+    // Its health is what it is, whatever the sector's ramp or theme.
+    rules.health = 1;
+    rules.headline = "JUGGERNAUT. Boss fight. Stay out of reach and wear it down.";
+  }
+  if (sector === SUIT_SECTOR) {
+    // A horde: twice the usual most, on the field and in all.
+    rules.quota = 60;
+    rules.count = 22;
+    rules.headline =
+      "You are the juggernaut. Endless minigun, triple grenades, melee to slam.";
+  }
+  return rules;
 }
 
 const metal = new THREE.MeshStandardMaterial({
@@ -356,6 +422,18 @@ const GUN_BLOCKS: Record<EnemyGunId, Block[]> = {
     [0.05, 0.11, 0.2, -0.02, -0.2],
     [0.02, 0.02, 0.18, 0.09, 0.12],
   ],
+  minigun: [
+    [0.14, 0.14, 0.3, -0.01, 0.06],
+    // Three barrels and the clamps that hold them.
+    [0.03, 0.03, 0.5, 0.055, 0.46],
+    [0.03, 0.03, 0.5, 0.01, 0.46],
+    [0.03, 0.03, 0.5, -0.035, 0.46],
+    [0.09, 0.14, 0.035, 0.01, 0.4],
+    [0.09, 0.14, 0.035, 0.01, 0.68],
+    // Ammunition box and top handle.
+    [0.18, 0.18, 0.18, -0.16, 0.06],
+    [0.025, 0.03, 0.2, 0.11, 0.08],
+  ],
 };
 
 const GRIPS: Record<EnemyGunId, [number[], number[], number]> = {
@@ -366,6 +444,7 @@ const GRIPS: Record<EnemyGunId, [number[], number[], number]> = {
   shotgun: [[0, -0.06, -0.08], [0.03, -0.07, 0.27], 0.66],
   sniper: [[0, -0.06, -0.08], [0.03, -0.06, 0.24], 0.86],
   lmg: [[0, -0.08, -0.05], [0.05, -0.09, 0.27], 0.7],
+  minigun: [[0, -0.09, -0.05], [0.04, 0.11, 0.12], 0.72],
 };
 
 const gunGeometries = new Map<string, THREE.BoxGeometry>();

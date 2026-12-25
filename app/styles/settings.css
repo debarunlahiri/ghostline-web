@@ -1,0 +1,234 @@
+/* ---------- Settings dialog ---------- */
+
+.dialog {
+  width: min(880px, calc(100vw - 32px));
+  height: min(600px, calc(100vh - 32px));
+  margin: auto;
+  overflow: hidden;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+  background: #121727;
+  border: 1px solid #39425e;
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+}
+
+.dialog::backdrop {
+  background: rgba(5, 7, 14, 0.6);
+}
+
+/* Fills the dialog, so that only a click on the backdrop lands on it. */
+.dialog-body {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+
+.dialog aside {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 22px 14px;
+  background: rgba(123, 140, 255, 0.06);
+  border-right: 1px solid #262d45;
+}
+
+.dialog h2 {
+  padding: 0 10px;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.dialog nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dialog nav button {
+  text-align: left;
+  background: none;
+  border-color: transparent;
+}
+
+.dialog nav button.selected {
+  background: #5565e8;
+}
+
+.dialog section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dialog header,
+.dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px;
+}
+
+.dialog header {
+  border-bottom: 1px solid #262d45;
+}
+
+.dialog header h3 {
+  font-size: 18px;
+}
+
+.dialog header p,
+.field small {
+  font-size: 13px;
+  color: #8e97b5;
+}
+
+.dialog footer {
+  justify-content: flex-end;
+  border-top: 1px solid #262d45;
+}
+
+.dialog-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 24px 16px;
+}
+
+.field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  min-height: 68px;
+  border-bottom: 1px solid #1f263b;
+}
+
+.field:last-child {
+  border-bottom: none;
+}
+
+.field small {
+  display: block;
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  background: #0b0f1c;
+  border-radius: 9px;
+}
+
+.segmented button {
+  min-width: 68px;
+  padding: 6px 14px;
+  background: none;
+  border-color: transparent;
+}
+
+.segmented button.selected {
+  background: #5565e8;
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slider input {
+  width: 220px;
+  accent-color: #5565e8;
+}
+
+.slider output {
+  min-width: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.preview {
+  position: relative;
+  height: 120px;
+  margin: 8px 0;
+  background: linear-gradient(#3a2c50, #6e4a60 55%, #241c26 55%);
+  border-radius: 10px;
+}
+
+.preview .crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatches button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.swatches button[aria-pressed="true"] {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* On a narrow window the tabs move to the top. */
+@media (max-width: 620px) {
+  .dialog-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .dialog nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Narrow windows: the tabs run across the top instead of down the side. */
+@media (max-width: 640px) {
+  .dialog {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+  }
+
+  .dialog-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .dialog aside {
+    gap: 8px;
+    padding: 12px 10px 8px;
+    border-right: none;
+    border-bottom: 1px solid #262d45;
+  }
+
+  .dialog nav {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .dialog nav button {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .dialog header,
+  .dialog footer {
+    padding: 10px 14px;
+  }
+}

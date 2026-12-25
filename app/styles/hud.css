@@ -1,0 +1,639 @@
+/* ---------- HUD ---------- */
+
+.hud {
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud strong {
+  font-size: 34px;
+  font-style: italic;
+  font-weight: 800;
+}
+
+.crosshair,
+.hit-marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.crosshair i,
+.crosshair b {
+  position: absolute;
+  background: currentColor;
+  box-shadow: 0 0 2px #000;
+}
+
+.crosshair b {
+  width: 2px;
+  height: 2px;
+  left: -1px;
+  top: -1px;
+}
+
+.crosshair .top,
+.crosshair .bottom {
+  width: 2px;
+  height: var(--length, 7px);
+  left: -1px;
+}
+
+.crosshair .left,
+.crosshair .right {
+  width: var(--length, 7px);
+  height: 2px;
+  top: -1px;
+}
+
+.crosshair .top {
+  bottom: var(--gap);
+}
+
+.crosshair .bottom {
+  top: var(--gap);
+}
+
+.crosshair .left {
+  right: var(--gap);
+}
+
+.crosshair .right {
+  left: var(--gap);
+}
+
+.hit-marker {
+  color: #fff;
+  animation: fade 0.25s ease-out forwards;
+}
+
+.hit-marker.armour {
+  color: #4db8ff;
+}
+
+.hit-marker.head {
+  color: #ffd23f;
+  scale: 1.25;
+}
+
+.hit-marker.kill {
+  color: #ff4d4d;
+  scale: 1.6;
+  filter: drop-shadow(0 0 5px #ff4d4d);
+  animation-duration: 0.45s;
+}
+
+.hit-marker i {
+  position: absolute;
+  left: -13px;
+  top: -1px;
+  width: 26px;
+  height: 2px;
+  /* Leave the centre open so the crosshair stays readable. */
+  background: linear-gradient(
+    90deg,
+    currentColor 0 30%,
+    transparent 30% 70%,
+    currentColor 70%
+  );
+  transform: rotate(45deg);
+}
+
+.hit-marker i + i {
+  transform: rotate(-45deg);
+}
+
+.damage {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 120px rgba(255, 30, 30, 0.55);
+  animation: fade 0.8s ease-out forwards;
+}
+
+.damage-arc {
+  position: absolute;
+  left: calc(50% - 120px);
+  top: calc(50% - 120px);
+  width: 240px;
+  height: 240px;
+  border: 6px solid transparent;
+  border-top-color: #ff3b3b;
+  border-radius: 50%;
+}
+
+@keyframes fade {
+  to {
+    opacity: 0;
+  }
+}
+
+.banner {
+  position: absolute;
+  top: 18%;
+  width: 100%;
+  text-align: center;
+  font-size: 18px;
+  text-shadow: 0 1px 4px #000;
+}
+
+.health {
+  position: absolute;
+  left: 40px;
+  bottom: 40px;
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+}
+
+.health > svg {
+  width: 40px;
+  height: 100px;
+  fill: rgba(90, 100, 220, 0.25);
+  stroke: #7b8cff;
+}
+
+.health p,
+.ammo p {
+  color: #9aa6ff;
+}
+
+.health p strong,
+.ammo p strong {
+  color: #fff;
+}
+
+/* As wide as the health strips: 20 of 6px with 3px between. Nothing inside may
+   stretch it. */
+.health .vitals {
+  width: 177px;
+}
+
+.health p.vital {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.health p.armour {
+  color: #7fcbff;
+}
+
+.armour b {
+  margin-left: auto;
+  color: #fff;
+  font-size: 16px;
+}
+
+.pouch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #7fcbff;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.pips {
+  display: flex;
+  gap: 3px;
+}
+
+.pips i {
+  width: 11px;
+  height: 14px;
+  border: 1px solid #4db8ff;
+  border-radius: 2px;
+  opacity: 0.45;
+}
+
+.pips i.on {
+  background: #4db8ff;
+  opacity: 1;
+}
+
+.health p.prompt {
+  height: 24px;
+  margin: 4px 0 10px;
+  color: #fff;
+  font-size: 11px;
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.armour-bar {
+  display: flex;
+  gap: 4px;
+  height: 8px;
+  margin: 4px 0 8px;
+}
+
+.armour-bar span {
+  flex: 1;
+  background: rgba(77, 184, 255, 0.18);
+}
+
+.armour-bar i {
+  display: block;
+  height: 100%;
+  background: #4db8ff;
+}
+
+.bars {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.bars i {
+  width: 6px;
+  height: 30px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.bars i.on {
+  background: #fff;
+}
+
+.score {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  width: 330px;
+  transform: translateX(-50%);
+  text-align: center;
+  text-shadow: 0 1px 4px #000;
+}
+
+.score strong {
+  display: block;
+  font-size: 44px;
+}
+
+.score span {
+  font-size: 12px;
+}
+
+.clock {
+  color: #9aa6ff;
+  font-size: 20px;
+}
+
+.stars i {
+  font-style: normal;
+  font-size: 30px;
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.stars i[data-big="true"] {
+  font-size: 46px;
+}
+
+.stars i.earned {
+  color: #ffd23f;
+}
+
+.progress {
+  height: 6px;
+  background: rgba(123, 140, 255, 0.25);
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  background: #7b8cff;
+}
+
+.weapon {
+  position: absolute;
+  right: 40px;
+  bottom: 40px;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.weapon .hint {
+  margin-bottom: 24px;
+}
+
+.slots {
+  list-style: none;
+  margin-bottom: 16px;
+  color: #7d86ab;
+}
+
+.slots li {
+  padding: 2px 0;
+}
+
+.slots li.active {
+  color: #fff;
+}
+
+.slots span {
+  display: inline-block;
+  width: 18px;
+  margin-left: 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.scope {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at center,
+    transparent 0 38vmin,
+    #000 38.6vmin
+  );
+  animation: scope-in 0.18s ease-out;
+}
+
+.scope i {
+  position: absolute;
+  left: 50%;
+  top: calc(50% - 38vmin);
+  width: 1px;
+  height: 76vmin;
+  background: #000;
+}
+
+.scope i + i {
+  left: calc(50% - 38vmin);
+  top: 50%;
+  width: 76vmin;
+  height: 1px;
+}
+
+@keyframes scope-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.ammo {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24px;
+  font-size: 16px;
+}
+
+.ammo svg {
+  width: 180px;
+  height: 60px;
+  fill: rgba(90, 100, 220, 0.25);
+  stroke: #7b8cff;
+}
+
+.ammo strong.low {
+  color: #ff6b5e !important;
+}
+
+.reloading {
+  color: #ffd23f;
+}
+
+.sector {
+  position: absolute;
+  top: 24px;
+  left: 40px;
+  width: 220px;
+  text-shadow: 0 1px 4px #000;
+}
+
+.sector strong {
+  display: block;
+  font-size: 26px;
+}
+
+.sector span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #cfd5ff;
+}
+
+.sector em {
+  display: block;
+  margin-top: 6px;
+  color: #ffd23f;
+  font-weight: 800;
+}
+
+.announce {
+  position: absolute;
+  top: 22%;
+  width: 100%;
+  text-align: center;
+  text-shadow: 0 2px 8px #000;
+  animation: announce 3.2s ease-out forwards;
+}
+
+.announce strong {
+  display: block;
+  font-size: 44px;
+}
+
+.announce span {
+  font-size: 17px;
+  color: #cfd5ff;
+}
+
+@keyframes announce {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  10%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.feed {
+  position: absolute;
+  top: 62%;
+  width: 100%;
+  text-align: center;
+  font-weight: 800;
+  text-shadow: 0 1px 4px #000;
+  animation: fade 1.8s ease-in forwards;
+}
+
+.threat {
+  position: absolute;
+  left: calc(50% - 90px);
+  top: calc(50% - 90px);
+  width: 180px;
+  height: 180px;
+  display: flex;
+  justify-content: center;
+}
+
+.threat i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ff5a1f;
+  font-style: normal;
+  font-weight: 900;
+  line-height: 24px;
+  text-align: center;
+}
+
+.reserve,
+.grenades {
+  color: #cfd5ff;
+}
+
+.grenades {
+  margin-top: 6px;
+}
+
+/* What a grenade just took from you, under the crosshair. */
+.blast {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  translate: -50% 0;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #fff;
+  text-shadow: 0 0 6px #000;
+  animation: blast 1.4s ease-out forwards;
+}
+
+.blast b {
+  font-size: 30px;
+  color: #ff5a4d;
+}
+
+.blast b.armour {
+  color: #4db8ff;
+}
+
+@keyframes blast {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* The juggernaut's health, across the top. */
+.boss {
+  position: absolute;
+  top: 96px;
+  left: 50%;
+  width: min(420px, 60vw);
+  translate: -50% 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: #fff;
+  text-shadow: 0 0 6px #000;
+}
+
+.boss div {
+  height: 10px;
+  margin-top: 6px;
+  border: 1px solid rgba(255, 90, 77, 0.6);
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.boss i {
+  display: block;
+  height: 100%;
+  background: #ff5a4d;
+}
+
+/* Looking out through the juggernaut's helmet. */
+.suit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: solid rgba(12, 16, 10, 0.92);
+  border-width: 26px 18px;
+  border-radius: 56px;
+  box-shadow:
+    0 0 0 60px rgba(12, 16, 10, 0.92),
+    inset 0 0 110px rgba(0, 0, 0, 0.75);
+}
+
+/*
+ * The last sector falls: the words arrive, the view goes black, and the show
+ * fades up out of it. 6 s in all, black at 4.5 s as the show begins.
+ */
+.cleared {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 0 24px rgba(155, 166, 255, 0.8);
+  animation: cleared 6s ease-in-out forwards;
+}
+
+.cleared h2 {
+  margin: 0;
+  font-size: clamp(34px, 6vw, 80px);
+  font-style: italic;
+  animation: cleared-title 0.8s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.cleared p {
+  font-size: 18px;
+}
+
+@keyframes cleared {
+  0% {
+    opacity: 0;
+    background: rgba(0, 0, 0, 0);
+  }
+  10% {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.35);
+  }
+  60% {
+    background: rgba(0, 0, 0, 0.45);
+  }
+  75% {
+    opacity: 1;
+    background: rgba(0, 0, 0, 1);
+  }
+  100% {
+    opacity: 0;
+    background: rgba(0, 0, 0, 1);
+    visibility: hidden;
+  }
+}
+
+@keyframes cleared-title {
+  from {
+    scale: 2.4;
+    opacity: 0;
+  }
+}
