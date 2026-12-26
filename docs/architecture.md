@@ -11,7 +11,8 @@ about React.
 ```
 app/page.tsx
   └─ components/GhostlineGame.tsx   owns a Game, holds settings and best scores
-       ├─ Hud.tsx                   reads HudState
+       ├─ Hud.tsx                   reads HudState (with Crosshair and Scope)
+       ├─ TouchControls.tsx         on-screen controls on phones and tablets
        ├─ Menus.tsx + Controls.tsx  main menu, pause, results
        ├─ SettingsDialog, PatchNotes, ShareDialog
        └─ <div class="stage">       Game appends its canvas here
@@ -86,7 +87,7 @@ concern to the one before: `state`, `display`, `scoring`, `gunplay`, `combat`,
 
 | File | Contents |
 | --- | --- |
-| `game/level/` | `buildArena` and `buildDistrict` |
+| `game/level/` | `buildArena`, `buildDistrict` and `buildDockyard`; the two open maps share `open.ts` |
 | `game/merge.ts` | Merges meshes that share a material to cut draw calls |
 | `game/nav.ts` | `NavGrid`: walkable heights and A* routes |
 
@@ -103,7 +104,7 @@ and then cached.
 | --- | --- |
 | `game/player.ts` | First-person controller |
 | `game/parkour.ts` | `findLedge` and `findWall` |
-| `game/bots/` | `Bot` behaviour, `hasLineOfSight`, and `Habits` learned about the player |
+| `game/bots/` | `Bot` behaviour, `hasLineOfSight`, `Habits` learned about the player, and the cover and firing-post search in `tactics.ts` |
 | `game/rig.ts` | Jointed humanoid with two-bone inverse kinematics |
 | `game/animator.ts` | Procedural poses, blended between movements |
 
@@ -114,7 +115,7 @@ and then cached.
 | `game/ballistics.ts` | Bullets with travel time and drop, stopped by cover in front of the gun |
 | `game/grenades.ts` | Bouncing fused grenades |
 | `game/effects.ts` | Tracers, sparks, dust, holes, casings |
-| `game/weapon/` | First-person weapon models and animation |
+| `game/weapon/` | First-person weapon models and animation; shared shape helpers in `kit.ts` |
 | `game/audio/` | Synthesised sounds, and the fight and finale songs |
 | `game/glow.ts`, `disco.ts`, `fireworks.ts` | The sector-clear sweep and the finale show |
 | `game/share-card.ts`, `card-art.ts` | The result card drawn in the browser |
@@ -129,10 +130,15 @@ themselves.
 A bot is in one of these, checked in order: dead, dropping in, traversing (climb
 or leap), rolling or sliding, airborne, or thinking. When thinking it:
 
-1. May use an ability (slide, dodge roll or jump).
-2. Heads for cover if it is reloading and the sector allows it.
-3. Strafes if it has a clear view and is close to its preferred range.
-4. Otherwise follows a path to the player, or patrols outside combat.
+1. Walks you down and keeps firing, if it is the juggernaut; the rest do not
+   apply to it.
+2. Looks for cover if it is reloading, badly hurt or being shot at.
+3. With a clear view and no need to hide, leans out, stands up or shuffles along
+   until its gun has a line.
+4. Runs to its cover, then ducks and pops up from it.
+5. May use an ability (slide, dodge roll or jump).
+6. Otherwise heads for a place to fight from, stops or strafes at its
+   preferred range, closes on the player, or patrols outside combat.
 
 Enemy gunfire is not simulated as bullets. Each pellet rolls against a hit
 chance built from the sector accuracy, the gun, the distance and whether the
@@ -160,7 +166,8 @@ two-bone IK. Its body meshes are tagged with a hit zone (`head`, `body`, `legs`)
 and their owner, which is how `Ballistics` knows what was hit.
 
 `Animator` builds a full target pose every frame for the current motion and
-crossfades over 0.18 s when the motion changes. The same classes, with
+crossfades over 0.18 s when the motion changes. Walking turns the hips into the
+direction of travel and counter-turns the spine, so the aim does not move. The same classes, with
 `legsOnly`, draw the player's legs when looking down.
 
 ## Audio

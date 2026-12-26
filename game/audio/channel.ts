@@ -9,7 +9,11 @@ export function playSong(song: HTMLAudioElement) {
   if (shared.ghostlineSong !== song) stopSong(shared.ghostlineSong);
   shared.ghostlineSong = song;
   console.info(`[music] playing ${new URL(song.src).pathname}`);
-  void song.play().catch(() => {});
+  void song.play().catch((error: Error) => {
+    // Phones only start a song from a tap, so it begins with the next one.
+    if (error.name !== "NotAllowedError") return;
+    window.addEventListener("touchend", () => resumeSong(song), { once: true });
+  });
 }
 
 /** Carries on after a pause, unless another song has taken over since. */

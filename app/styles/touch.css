@@ -1,0 +1,217 @@
+/* ---------- Touch controls, on phones and tablets ---------- */
+
+.touch,
+.touch-look,
+.touch-move {
+  position: absolute;
+  inset: 0;
+}
+
+/* No scrolling, zooming or text menus under a thumb. */
+.touch {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  --button: clamp(46px, 14vh, 68px);
+  --gap: 8px;
+}
+
+.touch-move {
+  right: auto;
+  width: 40%;
+  top: 30%;
+}
+
+.touch button {
+  position: absolute;
+  touch-action: none;
+  background: rgba(13, 15, 22, 0.45);
+  border: 1.5px solid rgba(170, 181, 255, 0.55);
+  padding: 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.touch button:active,
+.touch button.on {
+  background: rgba(123, 140, 255, 0.55);
+  border-color: #fff;
+}
+
+.touch-button {
+  width: var(--button);
+  height: var(--button);
+  border-radius: 50%;
+}
+
+.touch-button small {
+  display: block;
+  font-size: 12px;
+  color: #cfd5ff;
+}
+
+.touch-pause {
+  top: max(10px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: 44px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+/* Buttons are placed in steps out from the bottom right corner. */
+.touch-pad {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.touch-pad button {
+  right: calc(var(--column) * (var(--button) + var(--gap)));
+  bottom: calc(var(--row) * (var(--button) + var(--gap)));
+}
+
+.touch-pad .touch-fire {
+  --column: 0;
+  --row: 0;
+  width: calc(var(--button) * 1.45);
+  height: calc(var(--button) * 1.45);
+  font-size: 13px;
+}
+
+.touch-jump {
+  --column: 1.6;
+  --row: 0;
+}
+
+.touch-crouch {
+  --column: 2.6;
+  --row: 0;
+}
+
+.touch-prone {
+  --column: 3.6;
+  --row: 0;
+}
+
+.touch-aim {
+  --column: 0.2;
+  --row: 1.6;
+}
+
+.touch-reload {
+  --column: 1.5;
+  --row: 1.1;
+}
+
+.touch-swap,
+.touch-launcher {
+  --column: 2.5;
+  --row: 1.1;
+}
+
+.touch-grenade {
+  --column: 0.2;
+  --row: 2.6;
+}
+
+.touch-melee {
+  --column: 1.3;
+  --row: 2.2;
+}
+
+.touch-plate {
+  --column: 3.6;
+  --row: 1.1;
+}
+
+.stick {
+  position: fixed;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border: 2px solid rgba(170, 181, 255, 0.5);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.stick.idle {
+  left: calc(92px + env(safe-area-inset-left));
+  top: auto;
+  bottom: calc(36px + env(safe-area-inset-bottom));
+  margin-top: 0;
+  opacity: 0.5;
+}
+
+.stick.sprint {
+  border-color: #5dffb0;
+}
+
+.stick i {
+  position: absolute;
+  left: 30px;
+  top: 30px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(170, 181, 255, 0.55);
+}
+
+/* The thumbs have the bottom corners, so the HUD moves out of them. */
+.app.on-touch .hud {
+  --hud: 0.6;
+}
+
+.on-touch .score {
+  top: max(8px, env(safe-area-inset-top));
+  bottom: auto;
+  transform-origin: top center;
+}
+
+.on-touch .sector {
+  top: max(10px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+}
+
+.on-touch .health {
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  transform-origin: bottom center;
+}
+
+.on-touch .weapon {
+  top: max(6px, env(safe-area-inset-top));
+  right: calc(66px + env(safe-area-inset-right));
+  bottom: auto;
+  transform-origin: top right;
+}
+
+/* Keys that are not there, and what the buttons already say. */
+.on-touch .health > svg,
+.on-touch .health .prompt,
+.on-touch .weapon .hint,
+.on-touch .weapon .grenades,
+.on-touch .weapon .slots,
+.on-touch .ammo svg,
+.on-touch kbd {
+  display: none;
+}
+
+/* Upright is too narrow to play in; the round waits until the phone turns. */
+.rotate {
+  z-index: 10;
+  background: #0d0f16;
+}
+
+@media (max-width: 700px) {
+  .on-touch .score .stars,
+  .on-touch .score .progress {
+    display: none;
+  }
+
+  .on-touch .health {
+    --hud: 0.5;
+  }
+}

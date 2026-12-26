@@ -71,6 +71,48 @@ export function panelTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+/** Upright ribs, as on the side of a shipping container. */
+export function corrugatedTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(256, 256, (ctx) => {
+    for (let x = 0; x < 256; x += 32) {
+      ctx.fillStyle = "#e8e8e8";
+      ctx.fillRect(x, 0, 16, 256);
+      ctx.fillStyle = "#a8a8a8";
+      ctx.fillRect(x + 16, 0, 16, 256);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x, 0, 3, 256);
+      ctx.fillStyle = "#777777";
+      ctx.fillRect(x + 29, 0, 3, 256);
+    }
+    ctx.fillStyle = "rgba(90,50,30,0.12)";
+    for (let i = 0; i < 30; i++)
+      ctx.fillRect(Math.random() * 256, Math.random() * 200, 3, 50);
+    ctx.strokeStyle = "#666666";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(0, 0, 256, 256);
+  });
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+/** Speckled tarmac with the joints between slabs. */
+export function asphaltTexture(): THREE.CanvasTexture {
+  const texture = canvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = "#cfcfcf";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 5000; i++) {
+      const shade = 140 + Math.floor(Math.random() * 110);
+      ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    ctx.fillStyle = "#8a8a8a";
+    ctx.fillRect(0, 0, 256, 2);
+    ctx.fillRect(0, 0, 2, 256);
+  });
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
 /** A gradient sky. It turns with the view. */
 export function skyTexture(colours: Theme["sky"]): THREE.CanvasTexture {
   const texture = canvasTexture(64, 512, (ctx) => {

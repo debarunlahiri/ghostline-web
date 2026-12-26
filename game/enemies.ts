@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { WeaponId } from "./arsenal";
 import { DIFFICULTY, type Difficulty } from "./config";
 import { themeFor } from "./themes";
@@ -422,19 +423,56 @@ const GUN_BLOCKS: Record<EnemyGunId, Block[]> = {
     [0.05, 0.11, 0.2, -0.02, -0.2],
     [0.02, 0.02, 0.18, 0.09, 0.12],
   ],
-  minigun: [
-    [0.14, 0.14, 0.3, -0.01, 0.06],
-    // Three barrels and the clamps that hold them.
-    [0.03, 0.03, 0.5, 0.055, 0.46],
-    [0.03, 0.03, 0.5, 0.01, 0.46],
-    [0.03, 0.03, 0.5, -0.035, 0.46],
-    [0.09, 0.14, 0.035, 0.01, 0.4],
-    [0.09, 0.14, 0.035, 0.01, 0.68],
-    // Ammunition box and top handle.
-    [0.18, 0.18, 0.18, -0.16, 0.06],
-    [0.025, 0.03, 0.2, 0.11, 0.08],
-  ],
+  // Its round parts are added by addMinigunParts.
+  minigun: [[0.15, 0.15, 0.3, -0.01, 0.04]],
 };
+
+let barrel: THREE.CylinderGeometry | null = null;
+let clamp: THREE.CylinderGeometry | null = null;
+
+let drum: THREE.CylinderGeometry | null = null;
+let handle: THREE.TubeGeometry | null = null;
+
+/** Six barrels and their clamps along +z, the arched handle and the drum. */
+function addMinigunParts(group: THREE.Group) {
+  drum ??= new THREE.CylinderGeometry(0.13, 0.13, 0.13, 22).rotateZ(
+    Math.PI / 2,
+  );
+  handle ??= new THREE.TubeGeometry(
+    new THREE.CatmullRomCurve3(
+      [
+        [0, 0.06, -0.02],
+        [0, 0.17, 0],
+        [0, 0.19, 0.1],
+        [0, 0.17, 0.18],
+        [0, 0.06, 0.2],
+      ].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    ),
+    24,
+    0.018,
+    8,
+  );
+  const ammunition = new THREE.Mesh(drum, metal);
+  ammunition.position.set(0.12, -0.18, 0.02);
+  group.add(ammunition, new THREE.Mesh(handle, metal));
+  barrel ??= new THREE.CylinderGeometry(0.022, 0.022, 0.55, 10).rotateX(
+    Math.PI / 2,
+  );
+  clamp ??= new THREE.CylinderGeometry(0.092, 0.092, 0.035, 18).rotateX(
+    Math.PI / 2,
+  );
+  for (let i = 0; i < 6; i++) {
+    const angle = (i * Math.PI) / 3;
+    const mesh = new THREE.Mesh(barrel, metal);
+    mesh.position.set(Math.cos(angle) * 0.06, Math.sin(angle) * 0.06, 0.46);
+    group.add(mesh);
+  }
+  for (const z of [0.22, 0.46, 0.68]) {
+    const mesh = new THREE.Mesh(clamp, metal);
+    mesh.position.z = z;
+    group.add(mesh);
+  }
+}
 
 const GRIPS: Record<EnemyGunId, [number[], number[], number]> = {
   // right wrist, left wrist, muzzle z
@@ -444,10 +482,10 @@ const GRIPS: Record<EnemyGunId, [number[], number[], number]> = {
   shotgun: [[0, -0.06, -0.08], [0.03, -0.07, 0.27], 0.66],
   sniper: [[0, -0.06, -0.08], [0.03, -0.06, 0.24], 0.86],
   lmg: [[0, -0.08, -0.05], [0.05, -0.09, 0.27], 0.7],
-  minigun: [[0, -0.09, -0.05], [0.04, 0.11, 0.12], 0.72],
+  minigun: [[0, -0.04, -0.13], [0.02, 0.19, 0.1], 0.74],
 };
 
-const gunGeometries = new Map<string, THREE.BoxGeometry>();
+const gunGeometries = new Map<string, THREE.BufferGeometry>();
 
 /** A third-person gun, pointing along +z. */
 export function enemyGunModel(id: EnemyGunId): {
@@ -455,11 +493,20 @@ export function enemyGunModel(id: EnemyGunId): {
   grips: Grips;
 } {
   const group = new THREE.Group();
+  if (id === "minigun") addMinigunParts(group);
   for (const [w, h, d, y, z, wooden] of GUN_BLOCKS[id]) {
     const key = `${w},${h},${d}`;
     let geometry = gunGeometries.get(key);
-    if (!geometry)
-      gunGeometries.set(key, (geometry = new THREE.BoxGeometry(w, h, d)));
+    if (!geometry) {
+      // A long part as wide as it is tall is a barrel or a scope tube.
+      geometry =
+        w === h && d > w * 2
+          ? new THREE.CylinderGeometry(w / 2, w / 2, d, 16).rotateX(
+              Math.PI / 2,
+            )
+          : new RoundedBoxGeometry(w, h, d, 3, Math.min(w, h, d) * 0.35);
+      gunGeometries.set(key, geometry);
+    }
     const mesh = new THREE.Mesh(geometry, wooden ? furniture : metal);
     mesh.position.set(0, y, z);
     group.add(mesh);

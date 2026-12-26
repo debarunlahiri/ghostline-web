@@ -1,6 +1,55 @@
 /** What changed in each version, newest first. CHANGELOG.md says the same. */
 export const PATCH_NOTES = [
   {
+    version: "0.2.1",
+    date: "26 December 2026",
+    sections: [
+      {
+        title: "Added",
+        items: [
+          "A second free roam map, the Dockyard: a harbour with a moored freighter, cranes, a rail line, lorries and a warehouse, with its own best scores.",
+          "Touch controls, so phones and tablets can play.",
+          "Dead enemies leave their gun, holding the ammo they had not fired.",
+          "A NO SCOPE bonus for sniper kills from the hip, which is now more accurate.",
+        ],
+      },
+      {
+        title: "Enemies",
+        items: [
+          "They sprint for cover when hit or reloading, then pop up to shoot.",
+          "They pick places to fight from, spread out and come at your sides.",
+          "They keep clear of walls, blocks and ledge edges.",
+          "They run for cover when your sniper scope is on them.",
+        ],
+      },
+      {
+        title: "Changed",
+        items: [
+          "Pickup messages name the weapon, plate or grenade and show how many you carry.",
+          "Dropped guns replace the ammo box that refilled every weapon.",
+          "More detailed weapon icons.",
+          "A heavier minigun: six fat barrels carried at the waist, a faster stream, more shake and a roaring sound.",
+          "Smoother walking and running: longer strides, hips that turn into the direction of travel, and a gun that bobs in step.",
+          "The shotgun has its own crosshair: four corners round a small square.",
+          "New grenade and armour plate icons, and matching shapes for the ones dropped on the ground.",
+          "Every gun redrawn with rounded, more detailed parts.",
+          "The rifle has a slim red dot sight, and the ammo counter hides while you aim.",
+          "A new sniper scope with range marks.",
+          "Your gun now moves with you: strafing, jumping, crouching and breathing.",
+          "Slower bullets with more drop, so you lead and aim high.",
+          "Slim, brief tracers, with a faint smoke trail behind sniper rounds.",
+          "Scoped sniper shots go exactly where you aim, before drop.",
+        ],
+      },
+      {
+        title: "Fixed",
+        items: [
+          "The menu no longer drops down while a dialog is open.",
+        ],
+      },
+    ],
+  },
+  {
     version: "0.2.0",
     date: "25 December 2026",
     sections: [

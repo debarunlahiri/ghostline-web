@@ -81,7 +81,6 @@ export abstract class BotBody {
       duration: duration / Math.min(1.25, this.type.speed),
     };
     this.crouching = false;
-    this.cover = null;
   }
 
   protected traverse(dt: number): { motion: Motion; progress: number } {
@@ -100,10 +99,10 @@ export abstract class BotBody {
       this.airVelocity = (0.5 - t) * 8;
     } else {
       // Up first, then over the lip.
-      across = THREE.MathUtils.smoothstep(t, 0.3, 1);
+      across = THREE.MathUtils.smoothstep(t, 0.55, 1);
       height =
         path.from.y +
-        rise * THREE.MathUtils.smoothstep(t, 0, 0.7) +
+        rise * THREE.MathUtils.smoothstep(t, 0, 0.6) +
         Math.sin(t * Math.PI) * 0.15;
     }
     this.position.lerpVectors(path.from, path.to, across);
@@ -150,6 +149,7 @@ export abstract class BotBody {
       // Do not walk off ledges; dropping is a deliberate move.
       if (
         y - ground <= STEP &&
+        y - nav.groundAt(x + sx, z + sz, y, 0) <= STEP &&
         nav.isFree(x + sx, ground, z + sz, BODY_RADIUS)
       ) {
         this.position.set(x + sx, ground, z + sz);
@@ -157,6 +157,55 @@ export abstract class BotBody {
       }
     }
     return false;
+  }
+
+  /**
+   * Eases away from anything solid beside it. The body and its gun are wider
+   * than the space it needs to get through, so without this they sink into
+   * walls. It is a nudge rather than a block, so narrow gaps stay passable.
+   */
+  protected keepClear(
+    solids: THREE.Box3[],
+    nav: NavGrid,
+    dt: number,
+    /** How far its middle stays from a face. */
+    room = Math.min(0.7, 0.55 * this.type.size),
+    /** The way it faces while standing still, so its gun stays out too. */
+    heading: number | null = null,
+  ) {
+    const { x, y, z } = this.position;
+    const size = this.type.size;
+    let pushX = 0;
+    let pushZ = 0;
+    for (const { min, max } of solids) {
+      // Only what stands beside the body, not the floor or a roof overhead.
+      if (max.y <= y + STEP || min.y >= y + 1.7 * size) continue;
+      const dx = x - THREE.MathUtils.clamp(x, min.x, max.x);
+      const dz = z - THREE.MathUtils.clamp(z, min.z, max.z);
+      const gap = Math.hypot(dx, dz);
+      if (gap < 0.001 || gap >= room) continue;
+      pushX += (dx / gap) * (room - gap);
+      pushZ += (dz / gap) * (room - gap);
+    }
+    if (heading !== null) {
+      const ahead = new THREE.Vector3(
+        x + Math.sin(heading) * 0.75 * size,
+        y + 1.2 * size,
+        z + Math.cos(heading) * 0.75 * size,
+      );
+      if (solids.some((solid) => solid.containsPoint(ahead))) {
+        pushX -= Math.sin(heading) * 0.3;
+        pushZ -= Math.cos(heading) * 0.3;
+      }
+    }
+    const push = Math.hypot(pushX, pushZ);
+    if (push < 0.01) return;
+    const pace = Math.min(1, (6 * dt) / push);
+    const nx = x + pushX * pace;
+    const nz = z + pushZ * pace;
+    const ground = nav.groundAt(nx, nz, y);
+    if (Math.abs(y - ground) <= STEP && nav.isFree(nx, ground, nz, BODY_RADIUS))
+      this.position.set(nx, ground, nz);
   }
 
   /** True when standing at (x, z) would be on top of the player. */

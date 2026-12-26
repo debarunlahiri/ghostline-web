@@ -94,6 +94,8 @@ const arc = (t: number) => Math.sin(clamp(t, 0, 1) * Math.PI);
  */
 export class Animator {
   grips: Grips = NO_GRIPS;
+  /** A gun too heavy to shoulder, carried at the waist. */
+  waistCarry = false;
   /** Gait cycle position, 0..1. One cycle is a left and a right step. */
   phase = 0;
   readonly pose = new Pose();
@@ -106,6 +108,9 @@ export class Animator {
   private gait = 0;
   private dirX = 0;
   private dirZ = 1;
+  /** How far the hips are turned toward the way it is going. */
+  private legYaw = 0;
+  private backpedal = false;
   private deathTime = 0;
   private landing = 0;
   private airTime = 0;
@@ -228,6 +233,11 @@ export class Animator {
     const offset = new THREE.Vector3(-0.1, -0.11, 0.17 - input.recoil * 0.06);
     offset.applyAxisAngle(AXIS_X, angle);
     pose.gun.set(offset.x, 0.19 + offset.y, offset.z);
+    if (this.waistCarry) {
+      // Out to the right of the hip, leaning back against the weight.
+      pose.gun.set(-0.2, -0.2 - angle * 0.15, 0.24 - input.recoil * 0.04);
+      pose.spine.x -= 0.08;
+    }
     this.holdGun(true, true);
   }
 
@@ -253,18 +263,32 @@ export class Animator {
       this.dirZ = THREE.MathUtils.damp(this.dirZ, input.vz / speed, 12, dt);
     }
     const run = clamp((speed - 1.8) / 2.6, 0, 1);
+    // The hips turn into the direction of travel and the chest stays on aim,
+    // so going sideways is a run at an angle, not a frantic shuffle. Moving
+    // mostly backwards, the hips face the other way and the legs backpedal.
+    if (this.dirZ < -0.45) this.backpedal = true;
+    else if (this.dirZ > -0.25) this.backpedal = false;
+    const ahead = this.backpedal ? -1 : 1;
+    const wanted =
+      speed > 0.15
+        ? clamp(
+            Math.atan2(this.dirX * ahead, this.dirZ * ahead),
+            -MAX_LEG_YAW,
+            MAX_LEG_YAW,
+          )
+        : 0;
+    this.legYaw = THREE.MathUtils.damp(this.legYaw, wanted, 9, dt);
+    const yaw = this.legYaw * this.gait;
+
     // Ground covered while one foot stays planted, and how long it stays.
-    const full = lerp(0.5, 0.68, run) * (1 - this.crouch * 0.25);
-    // Sidestepping takes shorter steps from a wider, staggered stance, so that
-    // one leg does not pass through the other.
-    const sideways = Math.min(1, Math.abs(this.dirX));
-    const stride = lerp(full, Math.min(full, 0.34), sideways);
-    const width = 0.11 + sideways * 0.07;
-    const duty = lerp(0.62, 0.36, run);
+    const stride = lerp(0.72, 0.94, run) * (1 - this.crouch * 0.35);
+    const duty = lerp(0.62, 0.34, run);
     this.phase = (this.phase + (speed * dt * duty) / stride) % 1;
 
     const gait = this.gait;
-    const lift = lerp(0.1, 0.3, run) * (1 - this.crouch * 0.4);
+    const lift = lerp(0.09, 0.34, run) * (1 - this.crouch * 0.4);
+    // A swinging foot leaves and meets the ground already moving with it.
+    const carry = (-(1 - duty) / duty) * 0.6;
     const foot = (offset: number, out: THREE.Vector3, side: number) => {
       const t = (this.phase + offset) % 1;
       let along: number;
@@ -272,17 +296,28 @@ export class Animator {
       let pitch = 0;
       if (t < duty) {
         along = stride * (0.5 - t / duty);
+        // The heel peels up before the foot leaves.
+        pitch = ease((t / duty - 0.65) / 0.35) * lerp(0.35, 0.7, run);
       } else {
         const q = (t - duty) / (1 - duty);
-        along = stride * (-0.5 + ease(q));
-        height = Math.sin(q * Math.PI) * lift;
-        // Toe trails on the way up and lifts before the heel strikes.
-        pitch = Math.sin(q * Math.PI * 2) * lerp(0.35, 0.8, run);
+        const q2 = q * q;
+        const q3 = q2 * q;
+        along =
+          stride *
+          (-0.5 * (2 * q3 - 3 * q2 + 1) +
+            0.5 * (3 * q2 - 2 * q3) +
+            carry * (2 * q3 - 3 * q2 + q));
+        // Highest early on, as the heel kicks up behind.
+        height = Math.sin(q ** 0.8 * Math.PI) * lift;
+        pitch =
+          lerp(0.35, 0.7, run) * (1 - ease(q / 0.5)) +
+          Math.sin(q * Math.PI) * lerp(0.1, 0.5, run) -
+          ease((q - 0.6) / 0.4) * 0.2 * (1 - run);
       }
       out.set(
-        lerp(out.x, side * width + this.dirX * along, gait),
+        lerp(out.x, side * 0.11 * Math.cos(yaw) + this.dirX * along, gait),
         ANKLE + height * gait,
-        lerp(out.z, this.dirZ * along + side * sideways * 0.08, gait),
+        lerp(out.z, -side * 0.11 * Math.sin(yaw) + this.dirZ * along, gait),
       );
       return pitch * gait;
     };
@@ -290,7 +325,7 @@ export class Animator {
 
     const step = Math.cos((this.phase - duty / 2) * Math.PI * 4);
     // Walking vaults over the planted leg; running sinks into it.
-    const bounce = lerp(0.022, -0.045, run) * step * gait;
+    const bounce = lerp(0.022, -0.04, run) * step * gait;
     pose.hips.y =
       0.95 -
       gait * lerp(0.07, 0.11, run) +
@@ -298,13 +333,29 @@ export class Animator {
       this.crouch * 0.4 +
       Math.sin(this.time * 1.9) * 0.004;
     pose.hips.z -= this.crouch * 0.08;
-    const swing = Math.sin(this.phase * Math.PI * 2);
-    pose.hipsRot.y = swing * 0.12 * gait * this.dirZ;
-    pose.hipsRot.z = swing * 0.04 * gait;
-    pose.spine.y -= pose.hipsRot.y * 1.4;
-    pose.spine.x += gait * run * 0.2 * this.dirZ + this.crouch * 0.4;
-    pose.spine.z = -this.dirX * gait * run * 0.12;
-    pose.head.x -= gait * run * 0.12 + this.crouch * 0.3;
+    // Weight rides over whichever foot is down.
+    const swing = Math.cos(this.phase * Math.PI * 2);
+    const weight = Math.sin(this.phase * Math.PI * 2);
+    pose.hips.x += weight * gait * lerp(0.025, 0.012, run);
+    // The hip leads the forward foot and the shoulders answer it.
+    const twist = -swing * 0.1 * gait * ahead;
+    pose.hipsRot.y = yaw + twist;
+    pose.hipsRot.z = weight * 0.035 * gait;
+    pose.spine.y -= yaw + twist * 1.3;
+    pose.spine.x += gait * run * 0.22 * this.dirZ + this.crouch * 0.4;
+    pose.spine.z = -this.dirX * gait * run * 0.1 - pose.hipsRot.z;
+    pose.head.x -= gait * run * 0.14 + this.crouch * 0.3;
+
+    // Flat out, the gun comes down across the chest instead of staying up.
+    const sprint =
+      clamp((speed - 3.8) / 0.9, 0, 1) *
+      clamp(1 - input.recoil * 4, 0, 1) *
+      (this.waistCarry ? 0 : 1);
+    pose.gun.x += sprint * 0.05;
+    pose.gun.y -= sprint * 0.1;
+    pose.gun.z -= sprint * 0.03;
+    pose.gunRot.x += sprint * 0.3;
+    pose.gunRot.y += sprint * 0.55;
 
     // The gun rides the stride.
     const jog = gait * lerp(0.008, 0.022, run);
@@ -676,5 +727,7 @@ export class Animator {
 }
 
 const AXIS_X = new THREE.Vector3(1, 0, 0);
+/** As far as the hips twist from the chest, in radians. */
+const MAX_LEG_YAW = 1.15;
 const tmp = new THREE.Vector3();
 const tmp2 = new THREE.Vector3();

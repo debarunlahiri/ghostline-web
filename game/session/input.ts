@@ -1,14 +1,18 @@
 import { LOADOUT, loadoutFor } from "../arsenal";
-import { actionFor, inputCode } from "../controls";
+import { actionFor, inputCode, type Action } from "../controls";
 import { TRIGGER_BUFFER, RADIANS_PER_PIXEL } from "./constants";
 import { GameEnemies } from "./enemies";
 
-/** Pointer lock, keyboard and mouse. */
+/** How much further a finger turns the view than a mouse moved the same way. */
+const TOUCH_LOOK = 2.2;
+
+/** Pointer lock, keyboard, mouse and touch. */
 export abstract class GameInput extends GameEnemies {
   abstract start(): void;
   abstract resume(): void;
 
   protected lock() {
+    if (this.touch) return;
     const canvas = this.renderer.domElement;
     if (document.pointerLockElement === canvas) return;
     // Chrome returns a promise and refuses a re-lock right after Esc; other
@@ -21,20 +25,124 @@ export abstract class GameInput extends GameEnemies {
     });
   }
 
+  /** Lets go of everything held. */
+  protected releaseAll() {
+    this.keys.clear();
+    this.cancelThrow();
+    this.firing = false;
+    this.aiming = false;
+  }
+
+  private inRound() {
+    return this.hud.phase === "warmup" || this.hud.phase === "live";
+  }
+
+  /** Stops the round. With a mouse, losing the pointer lock does this. */
+  pause() {
+    if (!this.inRound() || this.hud.paused) return;
+    if (document.pointerLockElement === this.renderer.domElement)
+      return document.exitPointerLock();
+    this.releaseAll();
+    this.hud.paused = true;
+    this.emit();
+  }
+
+  /** Turns the view by a distance in pixels of mouse movement. */
+  private turn(dx: number, dy: number) {
+    const zoom = Math.min(
+      1,
+      Math.tan((this.camera.fov * Math.PI) / 360) /
+        Math.tan((this.fitFov(this.settings.fov) * Math.PI) / 360),
+    );
+    const { sensitivity, aimSensitivity, invertY } = this.settings;
+    this.player.look(
+      dx,
+      invertY ? -dy : dy,
+      RADIANS_PER_PIXEL *
+        sensitivity *
+        (this.hud.ads ? aimSensitivity : 1) *
+        zoom,
+    );
+    this.weapon.sway(dx, dy);
+  }
+
+  /** A finger dragging across the view. */
+  touchLook(dx: number, dy: number) {
+    if (this.inRound() && !this.hud.paused)
+      this.turn(dx * TOUCH_LOOK, dy * TOUCH_LOOK);
+  }
+
+  /**
+   * The thumb stick: x is right and y is forward, each -1 to 1. `sprint` is set
+   * while it is pushed past its ring.
+   */
+  touchMove(x: number, y: number, sprint: boolean) {
+    if (!this.inRound() || this.hud.paused) return;
+    const hold = (action: Action, on: boolean) => {
+      if (on) this.keys.add(action);
+      else this.keys.delete(action);
+    };
+    hold("forward", y > 0.35);
+    hold("back", y < -0.35);
+    hold("right", x > 0.35);
+    hold("left", x < -0.35);
+    if (sprint && !this.keys.has("sprint")) {
+      // Running off stands you up.
+      this.keys.delete("crouch");
+      this.act("sprint");
+    } else if (!sprint) this.keys.delete("sprint");
+  }
+
+  /** An on-screen button going down. */
+  touchDown(action: Action) {
+    if (!this.inRound() || this.hud.paused) return;
+    if (action === "aim") {
+      // Aiming and crouching stay on until tapped again: no finger is spare.
+      this.aiming = !this.aiming;
+      return;
+    }
+    if (action === "crouch" && this.keys.has("crouch")) {
+      this.keys.delete("crouch");
+      // A second tap during a slide cancels it.
+      if (this.player.sliding) this.player.pressCrouch();
+      return;
+    }
+    if (action === "jump") this.keys.delete("crouch");
+    this.act(action);
+  }
+
+  touchUp(action: Action) {
+    if (action !== "aim" && action !== "crouch") this.stop(action);
+  }
+
+  /** Steps through the weapons carried: 1 is the next, -1 the one before. */
+  cycleWeapon(step: number) {
+    if (!this.inRound() || this.hud.paused) return;
+    const owned = loadoutFor(this.director.rules.sector);
+    const index =
+      (owned.indexOf(this.equipped) + step + owned.length) % owned.length;
+    this.equip(owned[index]);
+  }
+
   protected bindInput() {
     const { signal } = this.abort;
     const canvas = this.renderer.domElement;
     const locked = () => document.pointerLockElement === canvas;
-    const inRound = () =>
-      this.hud.phase === "warmup" || this.hud.phase === "live";
+    const inRound = () => this.inRound();
+
+    // A call or a switch of app must not leave the round running.
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (this.touch && document.hidden) this.pause();
+      },
+      { signal },
+    );
 
     document.addEventListener(
       "pointerlockchange",
       () => {
-        this.keys.clear();
-        this.cancelThrow();
-        this.firing = false;
-        this.aiming = false;
+        this.releaseAll();
         if (inRound()) {
           this.hud.paused = !locked();
           this.emit();
@@ -74,12 +182,7 @@ export abstract class GameInput extends GameEnemies {
     // Switching away can swallow the key going up, leaving it stuck down.
     window.addEventListener(
       "blur",
-      () => {
-        this.keys.clear();
-        this.cancelThrow();
-        this.firing = false;
-        this.aiming = false;
-      },
+      () => this.releaseAll(),
       { signal },
     );
 
@@ -89,21 +192,7 @@ export abstract class GameInput extends GameEnemies {
         if (!locked()) return;
         // Ctrl-click on macOS can swallow the mouseup, so trust the button state.
         if ((event.buttons & 1) === 0) this.release("Mouse0");
-        const zoom = Math.min(
-          1,
-          Math.tan((this.camera.fov * Math.PI) / 360) /
-            Math.tan((this.fitFov(this.settings.fov) * Math.PI) / 360),
-        );
-        const { sensitivity, aimSensitivity, invertY } = this.settings;
-        this.player.look(
-          event.movementX,
-          invertY ? -event.movementY : event.movementY,
-          RADIANS_PER_PIXEL *
-            sensitivity *
-            (this.hud.ads ? aimSensitivity : 1) *
-            zoom,
-        );
-        this.weapon.sway(event.movementX, event.movementY);
+        this.turn(event.movementX, event.movementY);
       },
       { signal },
     );
@@ -143,11 +232,7 @@ export abstract class GameInput extends GameEnemies {
         )
           return;
         this.lastWheel = event.timeStamp;
-        const step = event.deltaY > 0 ? 1 : -1;
-        const owned = loadoutFor(this.director.rules.sector);
-        const index =
-          (owned.indexOf(this.equipped) + step + owned.length) % owned.length;
-        this.equip(owned[index]);
+        this.cycleWeapon(event.deltaY > 0 ? 1 : -1);
       },
       { signal, passive: true },
     );
@@ -168,7 +253,10 @@ export abstract class GameInput extends GameEnemies {
   /** A bound key or mouse button going down during a round. */
   protected press(code: string) {
     const action = actionFor(this.settings.bindings, code);
-    if (!action) return;
+    if (action) this.act(action);
+  }
+
+  private act(action: Action) {
     this.keys.add(action);
     if (action === "jump") this.player.queueJump();
     if (action === "crouch") this.player.pressCrouch();
@@ -200,7 +288,10 @@ export abstract class GameInput extends GameEnemies {
 
   protected release(code: string) {
     const action = actionFor(this.settings.bindings, code);
-    if (!action) return;
+    if (action) this.stop(action);
+  }
+
+  private stop(action: Action) {
     this.keys.delete(action);
     if (action === "fire") this.firing = false;
     if (action === "aim") this.aiming = false;

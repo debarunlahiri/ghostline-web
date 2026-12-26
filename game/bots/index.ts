@@ -31,6 +31,7 @@ import {
 import { hasLineOfSight } from "./sight";
 import { BotArms } from "./arms";
 import { Boss, type BossEvent } from "./boss";
+import { findCover, findPost } from "./tactics";
 
 const trim = new THREE.MeshStandardMaterial({
   color: 0x16161b,
@@ -56,6 +57,24 @@ export class Bot extends BotArms {
   /** Seconds left falling back after being badly hurt, which happens once. */
   private retreatTime = 0;
   private retreated = false;
+  /** Seconds it still feels shot at, and wants to be out of sight. */
+  private pressure = 0;
+  /** How long it has been using its cover. */
+  private coverTime = 0;
+  private coverSearch = 0;
+  /** Seconds a scope has been on it without its acting yet. */
+  private watched = 0;
+  /** Sprinting to cover, with its back to you if need be. */
+  private running = false;
+  /** Popped up to shoot from cover, or ducked, and for how much longer. */
+  private peeking = false;
+  private peekTime = 0;
+  /** The place it has chosen to fight from, and when to think again. */
+  private post: THREE.Vector3 | null = null;
+  private postTime = Math.random();
+  /** Seconds to wait at a post it has reached, watching for you. */
+  private holdTime = 0;
+  private readonly flanker = Math.random() < 0.35;
   private readonly healthScale: number;
   /** The side it has to lean to even to see the player, or 0. */
   private peek = 0;
@@ -132,6 +151,7 @@ export class Bot extends BotArms {
     this.gun = group;
     this.grips = grips;
     this.animator.grips = grips;
+    this.animator.waistCarry = this.type.gun === "minigun";
     this.rig.gunMount.add(group);
     if (archetype === "juggernaut") {
       this.boss = new Boss();
@@ -192,6 +212,8 @@ export class Bot extends BotArms {
     this.lastSeen = Math.min(this.lastSeen, 0.5);
     // Under fire it is in the fight, however far off it is.
     this.unseen = 0;
+    // Run for it at once. Only a juggernaut stands and takes it.
+    if (!heavy) this.alarm(3);
     if (this.health > 0) {
       const full = this.type.health * this.healthScale;
       if (!heavy && !this.retreated && this.health + this.plates < full * 0.45) {
@@ -210,6 +232,33 @@ export class Bot extends BotArms {
     else this.deathStyle = "back";
     this.removeLaser();
     return true;
+  }
+
+  /** Drops what it was doing and gets out of sight. */
+  private alarm(seconds: number) {
+    this.pressure = Math.max(this.pressure, seconds);
+    this.prone = false;
+    this.post = null;
+    if (!this.cover) this.coverSearch = Math.min(this.coverSearch, 0);
+    // Ducks, if it was up from cover.
+    this.peeking = false;
+    this.peekTime = 0.7;
+  }
+
+  /** Notices a sniper scope resting on it, after a moment to react. */
+  private watchForScope(dt: number, world: BotWorld) {
+    const { scope, eye } = world;
+    const chest = this.chest;
+    // Within about six degrees of the middle of the scope, and in view.
+    const aimedAt =
+      scope !== null &&
+      chest.clone().sub(eye).normalize().dot(scope) > 0.994 &&
+      hasLineOfSight(chest, eye, world.solids);
+    this.watched = aimedAt ? this.watched + dt : 0;
+    // Quick enough to be a threat, slow enough to be shot by a quick scope.
+    if (this.watched < 0.25 + world.rules.reaction * 0.4) return;
+    this.watched = 0;
+    this.alarm(2);
   }
 
   update(dt: number, world: BotWorld): BotAction {
@@ -240,6 +289,11 @@ export class Bot extends BotArms {
 
     this.stun = Math.max(0, this.stun - dt);
     this.retreatTime = Math.max(0, this.retreatTime - dt);
+    this.pressure = Math.max(0, this.pressure - dt);
+    this.coverSearch -= dt;
+    this.postTime -= dt;
+    this.holdTime -= dt;
+    if (!this.boss && world.combat) this.watchForScope(dt, world);
     this.abilityCooldown -= dt;
     this.grenadeCooldown -= dt;
 
@@ -266,6 +320,8 @@ export class Bot extends BotArms {
     this.standTime = Math.max(0, this.standTime - dt);
     if (!visible) this.blocked = 0;
 
+    // Decided afresh by think, and kept through a climb or jump on the way.
+    if (!this.cover) this.running = false;
     const before = this.position.clone();
     let motion: Motion = "move";
     let progress = 0;
@@ -289,6 +345,18 @@ export class Bot extends BotArms {
       }
     }
 
+    if (!this.traversal && this.airHeight === 0) {
+      const still = this.path.length === 0 && !this.running;
+      this.keepClear(
+        world.solids,
+        world.nav,
+        dt,
+        undefined,
+        // Leaning out from a corner needs to stay close to it.
+        still && this.wantedLean === 0 ? this.heading : null,
+      );
+    }
+
     // Velocity comes from real movement, so the legs match what the body does.
     if (dt > 0) {
       const moved = this.position.clone().sub(before).divideScalar(dt);
@@ -300,7 +368,11 @@ export class Bot extends BotArms {
       this.velocity.x * this.velocity.x + this.velocity.z * this.velocity.z >
       0.4;
     let facing =
-      this.lastSeen < 1.2 ? toPlayer : travelling ? this.velocity : null;
+      this.lastSeen < 1.2 && !this.running
+        ? toPlayer
+        : travelling
+          ? this.velocity
+          : null;
     if (this.traversal)
       facing = this.traversal.to.clone().sub(this.traversal.from);
     else if (this.rollTime > 0 || this.slideTime > 0)
@@ -366,7 +438,15 @@ export class Bot extends BotArms {
     if (this.boss?.slamming) this.removeLaser();
     else if (this.tossTime > 0) this.updateToss(dt, world, action);
     else if (!busy)
-      this.updateGun(dt, world, visible, distance, Math.abs(turn), action);
+      // No shooting on the run, though a reload carries on.
+      this.updateGun(
+        dt,
+        world,
+        visible && !this.running,
+        distance,
+        Math.abs(turn),
+        action,
+      );
     else this.removeLaser();
     return action;
   }
@@ -491,13 +571,27 @@ export class Bot extends BotArms {
       return;
     }
 
+    // Badly hurt, reloading or being shot at: get out of sight.
+    const hiding =
+      this.reloadTime > 0 || this.retreatTime > 0 || this.pressure > 0;
+    if (hiding && world.combat && !this.cover && this.coverSearch <= 0) {
+      this.coverSearch = 0.6;
+      this.cover = findCover(world, this.position, this.type.size);
+      if (this.cover) {
+        this.coverTime = 0;
+        this.path = [];
+        this.repathTimer = 0;
+      }
+    }
+
     this.stanceTime -= dt;
     if (this.stanceTime <= 0) {
       const roll = Math.random();
       this.stance = roll < 0.5 ? "crouch" : roll < 0.75 ? "stand" : "prone";
       this.stanceTime = 2 + Math.random() * 2;
     }
-    if (engaged && this.reloadTime === 0 && !this.cover) {
+    // Not while being shot at: then it keeps moving.
+    if (engaged && this.reloadTime === 0 && !this.cover && this.pressure === 0) {
       const blocked = this.blocked > 0.15;
       // Low behind something: stand up to shoot over it.
       if (blocked && wasLow) {
@@ -531,6 +625,47 @@ export class Bot extends BotArms {
       }
     }
 
+    if (this.cover) {
+      this.prone = false;
+      this.coverTime += dt;
+      const gap = Math.hypot(
+        this.cover.x - this.position.x,
+        this.cover.z - this.position.z,
+      );
+      this.running = gap >= 0.7;
+      if (!this.running) {
+        this.path = [];
+        this.peekTime -= dt;
+        if (this.peekTime <= 0) {
+          this.peeking = !this.peeking;
+          // Up for long enough to react and fire.
+          this.peekTime = this.peeking
+            ? rules.reaction + 1 + Math.random()
+            : 0.6 + Math.random() * 0.9;
+        }
+        const up = this.peeking && this.reloadTime === 0;
+        this.crouching = !up;
+        if (up && this.peek !== 0) this.wantedLean = this.peek;
+        // Flanked, or stayed long enough: move on.
+        if (
+          this.coverTime > 8 ||
+          (!up && this.coverTime > 1 && this.seesFrom(0.9, eye, world))
+        )
+          this.leaveCover();
+      } else {
+        this.followPath(dt, world, move, eye, this.cover);
+        // It cannot be reached after all.
+        if (this.coverTime > 6) this.leaveCover();
+      }
+      this.walk(dt, world, move, Math.max(4.5, speed * 1.7));
+      return;
+    }
+
+    if (this.pressure > 0) {
+      this.prone = false;
+      this.stance = "stand";
+    }
+
     if (this.prone) {
       if (visible && distance > 6 && this.stance === "prone") return;
       this.prone = false;
@@ -545,19 +680,34 @@ export class Bot extends BotArms {
     )
       return;
 
-    // Reloading under fire: break line of sight if a spot is close by.
-    // Badly hurt or reloading under fire: break line of sight.
-    const hiding = this.reloadTime > 0 || this.retreatTime > 0;
-    if (hiding && engaged && !this.cover)
-      this.cover = this.findCover(world);
-    if (!hiding) this.cover = null;
+    // Pick somewhere to fight from, and go there rather than straight at you.
+    if (world.combat && this.postTime <= 0 && this.airHeight === 0) {
+      this.postTime = 5 + Math.random() * 4;
+      const sniper = this.type.id === "marksman";
+      this.post = findPost(world, {
+        from: this.position,
+        size: this.type.size,
+        range: spec.range,
+        flank:
+          !sniper &&
+          (this.flanker ||
+            this.type.id === "runner" ||
+            this.type.id === "elite"),
+        climb: sniper ? 1.4 : this.type.id === "heavy" ? 0.8 : 0.4,
+      });
+      this.repathTimer = 0;
+    }
+    if (this.post && this.position.distanceTo(this.post) < 0.8) {
+      this.post = null;
+      this.holdTime = 2 + Math.random() * 2;
+    }
 
-    if (this.cover) {
-      move.subVectors(this.cover, this.position).setY(0);
-      if (move.length() < 0.35) {
-        this.crouching = true;
-        move.set(0, 0, 0);
-      }
+    // A player who is low and slow is a shot worth stopping for.
+    if (this.post && !(engaged && world.easyTarget)) {
+      this.followPath(dt, world, move, eye, this.post);
+      // No way there, so think of something else.
+      if (this.path.length === 0 && !this.traversal && move.lengthSq() === 0)
+        this.post = null;
     } else if (
       engaged &&
       world.easyTarget &&
@@ -572,7 +722,7 @@ export class Bot extends BotArms {
         distance > 10 &&
         this.seesFrom(0.4, eye, world)
       )
-        this.goProne();
+        this.goProne(world);
       else
         this.crouching =
           this.stance !== "stand" && this.seesFrom(1.2, eye, world);
@@ -607,7 +757,7 @@ export class Bot extends BotArms {
         this.stance === "prone" &&
         this.seesFrom(0.4, eye, world)
       )
-        this.goProne();
+        this.goProne(world);
       if (!planted) {
         move
           .set(
@@ -617,15 +767,25 @@ export class Bot extends BotArms {
           )
           .addScaledVector(toPlayer, approach);
       }
-    } else {
+    } else if (this.holdTime <= 0) {
       this.followPath(dt, world, move, eye);
     }
 
+    this.walk(dt, world, move, speed * (engaged ? 0.75 : 1));
+  }
+
+  /** Takes a step the way it wants to go, and keeps clear of the others. */
+  private walk(
+    dt: number,
+    world: BotWorld,
+    move: THREE.Vector3,
+    speed: number,
+  ) {
+    const { nav } = world;
     if (move.lengthSq() > 0.0001) {
       move.normalize();
       const pace =
         speed *
-        (engaged ? 0.75 : 1) *
         (this.crouching ? 0.5 : 1) *
         (this.tossTime > 0 ? 0.4 : 1);
       if (!this.step(move.x * pace * dt, move.z * pace * dt, nav)) {
@@ -635,6 +795,16 @@ export class Bot extends BotArms {
       }
     }
     this.separate(world.bots, nav, dt);
+  }
+
+  private leaveCover() {
+    this.cover = null;
+    this.running = false;
+    this.pressure = 0;
+    this.coverSearch = 0.5;
+    this.postTime = 0;
+    this.path = [];
+    this.repathTimer = 0;
   }
 
   /** Whether the player would still be in view from this height off the ground. */
@@ -662,8 +832,11 @@ export class Bot extends BotArms {
     return 0;
   }
 
-  private goProne() {
-    if (this.standTime > 0) return;
+  /** Lies down, unless its head or legs would end up inside something. */
+  private goProne(world: BotWorld) {
+    const { x, y, z } = this.position;
+    if (this.standTime > 0 || !world.nav.isFree(x, y, z, 0.9 * this.type.size))
+      return;
     this.prone = true;
     this.crouching = false;
   }
@@ -673,13 +846,17 @@ export class Bot extends BotArms {
     world: BotWorld,
     move: THREE.Vector3,
     eye: THREE.Vector3,
+    /** Where to go instead of after the player. */
+    to?: THREE.Vector3,
   ) {
-    const { nav, combat, rules } = world;
+    const { nav, combat } = world;
     this.repathTimer -= dt;
     // Every enemy hunts in combat; otherwise they patrol.
     const chasing = combat;
     if (this.repathTimer <= 0) {
-      const goal = chasing
+      const goal = to
+        ? to
+        : chasing
         ? new THREE.Vector3(eye.x, world.playerFeet.y, eye.z)
         : nav.randomPointNear(this.position, 14);
       // Even before parkour unlocks, they climb after a player who is up high.
@@ -773,19 +950,11 @@ export class Bot extends BotArms {
     return { motion: rolling ? "roll" : "slide", progress };
   }
 
-  private findCover(world: BotWorld): THREE.Vector3 | null {
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const point = world.nav.randomPointNear(this.position, 5);
-      if (!point || !world.nav.isClear(this.position, point)) continue;
-      const head = point.clone();
-      head.y += 1.1;
-      if (!hasLineOfSight(head, world.eye, world.solids)) return point;
-    }
-    return null;
-  }
-
   private fallDead(dt: number, world: BotWorld) {
     this.deathTime += dt;
+    // Shift clear as it goes down, so that it does not lie inside a wall.
+    if (this.deathTime < 0.8)
+      this.keepClear(world.solids, world.nav, dt * 0.5, 1.1);
     // It may have been killed while still stretching in.
     this.group.scale.setScalar(this.type.size);
     // A bot killed in mid-air drops to whatever is below.

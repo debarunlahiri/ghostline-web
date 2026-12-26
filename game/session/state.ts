@@ -6,6 +6,7 @@ import type { PickupKind } from "../director";
 import { Habits } from "../bots/habits";
 import type { WeaponId } from "../arsenal";
 import { Sound } from "../audio";
+import { isTouchDevice } from "../touch";
 import { Ballistics } from "../ballistics";
 import { Bot } from "../bots";
 import type { Action } from "../controls";
@@ -14,7 +15,7 @@ import {
   DEFAULT_SETTINGS,
   INITIAL_HUD,
   type HudState,
-  type Mode,
+  type MapId,
   type Settings,
   type HitZone,
 } from "../config";
@@ -44,7 +45,7 @@ export abstract class GameState {
   );
 
   protected readonly levels: Partial<
-    Record<Mode, { level: Level; nav: NavGrid }>
+    Record<MapId | "bay", { level: Level; nav: NavGrid }>
   > = {};
 
   protected level!: Level;
@@ -77,6 +78,9 @@ export abstract class GameState {
   protected bots: Bot[] = [];
   protected keys = new Set<Action>();
   protected frame = 0;
+
+  /** Played with fingers: there is no pointer lock, mouse or keyboard. */
+  protected readonly touch = isTouchDevice();
 
   /** Built the first time glow is turned on. */
   protected glow: Glow | null = null;

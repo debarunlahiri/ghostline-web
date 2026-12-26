@@ -6,7 +6,8 @@ import { firstBlock } from "./bots/sight";
 import type { HitZone } from "./config";
 import type { Effects } from "./effects";
 
-const GRAVITY = 9.8;
+/** Stronger than real, and the rounds slower, so that drop and lead show. */
+const GRAVITY = 15;
 const MAX_RANGE = 150;
 /** Distance over which the tracer blends from the muzzle onto the real path. */
 const CONVERGE = 10;
@@ -18,6 +19,8 @@ export interface Shot {
   weapon: WeaponSpec;
   hit: boolean;
   head: boolean;
+  /** Fired from a scoped weapon without looking through the scope. */
+  noScope: boolean;
 }
 
 interface Bullet {
@@ -145,12 +148,9 @@ export class Ballistics {
       bullet.travelled += distance;
       const blend = Math.max(0, 1 - bullet.travelled / CONVERGE);
       const head = end.clone().addScaledVector(bullet.muzzleOffset, blend);
-      this.effects.tracer(
-        bullet.tail,
-        head,
-        "friendly",
-        bullet.shot.weapon.scope ? 2.5 : 1,
-      );
+      this.effects.tracer(bullet.tail, head, "friendly", 0.6);
+      if (bullet.shot.weapon.scope)
+        this.effects.tracer(bullet.tail, head, "vapour", 0.8);
       bullet.tail.copy(head);
       bullet.position.copy(end);
 

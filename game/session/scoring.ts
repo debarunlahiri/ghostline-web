@@ -7,11 +7,16 @@ import {
   HEALTH_PER_KILL,
   type HitZone,
 } from "../config";
-import type { PickupKind } from "../director";
+import type { GunAmmo, PickupKind } from "../director";
 import { fullReserves, MAX_GRENADES, MAX_SHELLS } from "./constants";
 import { GameDisplay } from "./display";
 import { formatNumber } from "../format";
 import { SUIT_SECTOR } from "../enemies";
+
+/** Which weapon a dropped gun's rounds go to. */
+export const ammoFor = ({ gun }: GunAmmo) =>
+  // There is no light machine gun to carry; its rounds feed the rifle.
+  gun === "lmg" ? "rifle" : gun;
 
 /** Hits, kills, bonuses and supplies. */
 export abstract class GameScoring extends GameDisplay {
@@ -50,6 +55,7 @@ export abstract class GameScoring extends GameDisplay {
       const bonuses: [string, number][] = [];
       if (through > 0) bonuses.push(["PIERCED", 75]);
       if (through > 0 ? head : shot.head) bonuses.push(["HEADSHOT", 50]);
+      if (shot.noScope) bonuses.push(["NO SCOPE", 100]);
       this.registerKill(bot, bonuses, distance);
     }
 
@@ -115,21 +121,39 @@ export abstract class GameScoring extends GameDisplay {
       this.pickups.drop(at.clone().setX(at.x + 0.45), "armour");
     }
 
+    // Its gun, with whatever it had not fired. Spare ammo is unlimited in a
+    // timed session, and the suit never runs dry, so neither has a use for it.
+    const rounds = bot.roundsLeft;
+    if (rounds > 0 && this.settings.mode !== "timed" && !this.juggernaut)
+      this.pickups.drop(at.clone().setX(at.x - 0.45), "ammo", {
+        gun: bot.type.gun,
+        rounds,
+      });
+
     const roll = Math.random();
     const kind =
       this.health < 60 && roll < 0.35
         ? "health"
-        : roll < 0.55
-          ? "ammo"
-          : roll < 0.65
-            ? "grenade"
-            : null;
-    // Spare ammo is unlimited in a timed session, so a box of it is no use.
-    if (!kind || (kind === "ammo" && this.settings.mode === "timed")) return;
-    this.pickups.drop(at, kind);
+        : roll >= 0.55 && roll < 0.65
+          ? "grenade"
+          : null;
+    if (kind) this.pickups.drop(at, kind);
   }
 
-  protected collect(kind: PickupKind["kind"]) {
+  protected collect(kind: PickupKind["kind"], load?: GunAmmo) {
+    if (load) {
+      const id = ammoFor(load);
+      const room = fullReserves()[id] - this.reserves[id];
+      if (this.settings.mode !== "freeroam" || room <= 0) return false;
+      const rounds = Math.min(room, load.rounds);
+      this.reserves[id] += rounds;
+      this.sound.pickup();
+      this.hud.feed = {
+        id: this.hud.feed.id + 1,
+        text: `+${rounds} ${WEAPONS[id].name} ammo`,
+      };
+      return true;
+    }
     if (kind === "health") {
       if (this.health >= 100) return false;
       this.health = Math.min(100, this.health + 35);
@@ -163,9 +187,11 @@ export abstract class GameScoring extends GameDisplay {
     this.sound.pickup();
     const text = {
       health: "+35 health",
-      armour: "+1 armour plate",
-      ammo: "+Ammo",
-      grenade: "+1 grenade",
+      armour: `+1 armour plate (${this.hud.plates}/${ARMOUR.carry})`,
+      ammo: "+Ammo for all weapons",
+      grenade: this.juggernaut
+        ? `+Frag grenade (${this.hud.grenades}/${MAX_GRENADES}) and launcher shell (${this.hud.shells}/${MAX_SHELLS})`
+        : `+1 frag grenade (${this.hud.grenades}/${MAX_GRENADES})`,
     };
     this.hud.feed = { id: this.hud.feed.id + 1, text: text[kind] };
     return true;

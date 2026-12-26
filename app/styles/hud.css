@@ -62,6 +62,48 @@
   left: var(--gap);
 }
 
+/* The shotgun's corners; the first is drawn and the others are turns of it. */
+.crosshair.brackets svg {
+  position: absolute;
+  width: var(--corner);
+  height: var(--corner);
+  fill: currentColor;
+  stroke: #000;
+  stroke-width: 1;
+}
+
+.crosshair.brackets .top-left {
+  right: var(--reach);
+  bottom: var(--reach);
+}
+
+.crosshair.brackets .top-right {
+  left: var(--reach);
+  bottom: var(--reach);
+  transform: rotate(90deg);
+}
+
+.crosshair.brackets .bottom-right {
+  left: var(--reach);
+  top: var(--reach);
+  transform: rotate(180deg);
+}
+
+.crosshair.brackets .bottom-left {
+  right: var(--reach);
+  top: var(--reach);
+  transform: rotate(270deg);
+}
+
+.crosshair.brackets b {
+  width: 6px;
+  height: 6px;
+  left: -3px;
+  top: -3px;
+  border: 1px solid #000;
+  box-sizing: border-box;
+}
+
 .hit-marker {
   color: #fff;
   animation: fade 0.25s ease-out forwards;
@@ -202,17 +244,42 @@
   gap: 3px;
 }
 
-.pips i {
-  width: 11px;
-  height: 14px;
-  border: 1px solid #4db8ff;
-  border-radius: 2px;
+.pips .plate {
+  width: 14px;
+  height: 18px;
+  fill: none;
+  stroke: #4db8ff;
+  stroke-width: 1.2;
   opacity: 0.45;
 }
 
-.pips i.on {
-  background: #4db8ff;
+.pips .plate.on {
+  fill: #4db8ff;
   opacity: 1;
+}
+
+.pips .plate.on .ridge {
+  stroke: #0d2236;
+}
+
+.grenade-icon {
+  width: 18px;
+  height: 22px;
+  margin-right: 6px;
+  vertical-align: -6px;
+  fill: currentColor;
+}
+
+.grenade-icon .ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+}
+
+.grenade-icon .ridge {
+  fill: none;
+  stroke: #1c2038;
+  stroke-width: 1;
 }
 
 .health p.prompt {
@@ -346,28 +413,9 @@
 .scope {
   position: absolute;
   inset: 0;
-  background: radial-gradient(
-    circle at center,
-    transparent 0 38vmin,
-    #000 38.6vmin
-  );
+  width: 100%;
+  height: 100%;
   animation: scope-in 0.18s ease-out;
-}
-
-.scope i {
-  position: absolute;
-  left: 50%;
-  top: calc(50% - 38vmin);
-  width: 1px;
-  height: 76vmin;
-  background: #000;
-}
-
-.scope i + i {
-  left: calc(50% - 38vmin);
-  top: 50%;
-  width: 76vmin;
-  height: 1px;
 }
 
 @keyframes scope-in {
@@ -387,8 +435,19 @@
 .ammo svg {
   width: 180px;
   height: 60px;
-  fill: rgba(90, 100, 220, 0.25);
-  stroke: #7b8cff;
+  fill: rgba(123, 140, 255, 0.4);
+  stroke: #c3ccff;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.ammo svg .detail {
+  fill: none;
+  stroke: #eef0ff;
+  stroke-width: 0.7;
+  opacity: 0.75;
 }
 
 .ammo strong.low {

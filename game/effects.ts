@@ -39,7 +39,17 @@ export class Effects {
   private readonly materials = {
     wall: unlit(0xffb060),
     bot: unlit(0xff3a3a),
-    friendly: unlit(0xffd080),
+    // A faint hot streak, and the thin smoke a heavy round leaves behind it.
+    friendly: Object.assign(unlit(0xffe2ad), {
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    }),
+    vapour: Object.assign(unlit(0xcfd6dc), {
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+    }),
     enemy: unlit(0xff5a2a),
     armour: unlit(0x4db8ff),
     casing: new THREE.MeshStandardMaterial({
@@ -59,7 +69,7 @@ export class Effects {
   tracer(
     from: THREE.Vector3,
     to: THREE.Vector3,
-    kind: "friendly" | "enemy",
+    kind: "friendly" | "enemy" | "vapour",
     width = 1,
   ) {
     const length = from.distanceTo(to);
@@ -68,7 +78,9 @@ export class Effects {
     mesh.position.copy(from).lerp(to, 0.5);
     mesh.lookAt(to);
     mesh.scale.set(width, width, length);
-    this.add(mesh, { life: width > 1 ? 0.12 : 0.045 });
+    // A real tracer is gone as fast as it passes; only the smoke hangs.
+    const life = kind === "vapour" ? 0.3 : kind === "friendly" ? 0.025 : 0.045;
+    this.add(mesh, { life });
   }
 
   impact(point: THREE.Vector3, kind: "wall" | "bot", normal?: THREE.Vector3) {

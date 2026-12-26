@@ -151,6 +151,11 @@ export class Player {
     this.height = HEIGHT;
   }
 
+  /** Where the footstep cycle is, in radians; π is one step. */
+  get footfall() {
+    return this.stride;
+  }
+
   get speed() {
     return Math.hypot(this.velocity.x, this.velocity.z);
   }
@@ -170,7 +175,7 @@ export class Player {
   cameraPosition(motion: number) {
     const bob = this.bobAmount * motion;
     const sway = Math.cos(this.stride) * 0.022 * bob;
-    const lift = Math.abs(Math.sin(this.stride)) * 0.045 * bob;
+    const lift = Math.sin(this.stride) ** 2 * 0.045 * bob;
     const camera = this.eye;
     camera.x += Math.cos(this.yaw) * sway;
     camera.z -= Math.sin(this.yaw) * sway;

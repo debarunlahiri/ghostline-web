@@ -202,7 +202,31 @@ export abstract class GameGunplay extends GameScoring {
       dip,
       tilt,
       sprinting,
+      this.bodyMotion(),
     );
+  }
+
+  /** The point this far into the world that lines up with the drawn muzzle. */
+  private muzzleInWorld(depth: number) {
+    const { x, y } = this.weapon.muzzleOnScreen();
+    const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * depth;
+    return new THREE.Vector3(x * half * this.camera.aspect, y * half, -depth)
+      .applyQuaternion(this.camera.quaternion)
+      .add(this.camera.position);
+  }
+
+  /** The player's movement as the gun feels it, relative to the view. */
+  private bodyMotion() {
+    const { velocity, yaw, crouching, prone, sliding } = this.player;
+    const sin = Math.sin(yaw);
+    const cos = Math.cos(yaw);
+    return {
+      side: velocity.x * cos - velocity.z * sin,
+      ahead: -velocity.x * sin - velocity.z * cos,
+      rise: velocity.y,
+      low: (crouching || prone) && !sliding ? 1 : 0,
+      stride: this.player.footfall,
+    };
   }
 
   /** Bullet cone half-angle in radians. */
@@ -221,6 +245,9 @@ export abstract class GameGunplay extends GameScoring {
     // unscoped snipers are meant to be loose, so they are left alone.
     const rested = this.burstShots === 0 && spec.pellets === 1 && !spec.scope;
     const settled = !spec.scope || Math.abs(this.camera.fov - spec.adsFov) < 3;
+    // Through a settled scope the round goes where the crosshair is, and only
+    // drop and travel time are left to judge.
+    if (spec.scope && this.hud.ads && settled && this.player.grounded) return 0;
     const aim = this.hud.ads && settled ? spec.adsSpread : 1;
     const base = spec.spread * aim * (rested ? 0.35 : 1);
     return (base + movement + air + this.bloom) * stance;
@@ -255,18 +282,23 @@ export abstract class GameGunplay extends GameScoring {
     );
     const local = (x: number, y: number, z: number) =>
       new THREE.Vector3(x, y, z).applyEuler(aim);
-    const muzzle = local(
-      this.hud.ads ? 0 : 0.14,
-      this.hud.ads ? -0.09 : -0.13,
-      -0.7,
-    ).add(origin);
+    // Behind a scope there is no gun to see, so the round starts just under it.
+    const muzzle =
+      spec.scope && this.hud.ads
+        ? local(0, -0.09, -0.7).add(origin)
+        : this.muzzleInWorld(0.7);
 
     const wander = (cone: number) =>
       new THREE.Vector3()
         .randomDirection()
         .multiplyScalar(cone * Math.random());
     const centre = local(0, 0, -1).add(wander(this.spread())).normalize();
-    const shot: Shot = { weapon: spec, hit: false, head: false };
+    const shot: Shot = {
+      weapon: spec,
+      hit: false,
+      head: false,
+      noScope: Boolean(spec.scope) && !this.hud.ads,
+    };
     for (let i = 0; i < spec.pellets; i++) {
       const direction = centre
         .clone()
@@ -290,6 +322,18 @@ export abstract class GameGunplay extends GameScoring {
     );
     if (this.burstShots > 5 || spec.pellets > 1 || spec.scope) {
       this.effects.puff(muzzle, new THREE.Vector3(0, 0.4, 0), 0.08);
+    }
+
+    // A rotary gun shakes the view, floods the floor with brass and spits fire.
+    if (spec.id === "minigun") {
+      this.punch += (Math.random() - 0.5) * 0.012;
+      this.effects.casing(
+        local(0.22, -0.2, -0.35).add(origin),
+        local(1 + Math.random() * 2, 0.5 + Math.random(), 0.4),
+        () => {},
+      );
+      if (Math.random() < 0.5)
+        this.effects.puff(muzzle, new THREE.Vector3(0, 0.5, 0), 0.1);
     }
 
     this.weapon.fire();

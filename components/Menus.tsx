@@ -13,7 +13,9 @@ import { useState } from "react";
 import {
   DIFFICULTY,
   DURATIONS,
+  MAPS,
   type Difficulty,
+  type MapId,
   type HudState,
   type Mode,
   type Settings,
@@ -24,6 +26,7 @@ import { VERSION } from "@/game/patch-notes";
 import PatchNotes from "./PatchNotes";
 import SettingsDialog from "./SettingsDialog";
 import ShareDialog from "./ShareDialog";
+import { useTouch } from "./useTouch";
 
 const MODE_ICONS = { freeroam: faMap, timed: faStopwatch };
 
@@ -57,6 +60,22 @@ function MatchOptions({ settings, onChange }: SettingsProps) {
           ))}
         </div>
       </div>
+      {settings.mode === "freeroam" && (
+        <div className="row">
+          <span>Map</span>
+          <div className="choices">
+            {(Object.keys(MAPS) as MapId[]).map((map) => (
+              <button
+                key={map}
+                className={settings.map === map ? "selected" : ""}
+                onClick={() => onChange({ ...settings, map })}
+              >
+                {MAPS[map].label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="row">
         <span>Difficulty</span>
         <div className="choices">
@@ -124,13 +143,10 @@ export function MainMenu({
       <h1>GHOSTLINE</h1>
       <p className="tagline">
         {settings.mode === "freeroam"
-          ? "Roam the district and survive. Every sector you clear brings tougher enemies."
+          ? `${(MAPS[settings.map] ?? MAPS.district).blurb} Every sector you clear brings tougher enemies.`
           : `${settings.duration / 60} minute session in the training bay. Clear sectors before time runs out.`}
       </p>
       {error ? <p className="error">{error}</p> : null}
-      <p className="needs-mouse">
-        Ghostline needs a mouse and keyboard. Open it on a computer to play.
-      </p>
       <MatchOptions settings={settings} onChange={onChange} />
       <button className="primary" onClick={onPlay} disabled={Boolean(error)}>
         <FontAwesomeIcon icon={faPlay} /> Start session
@@ -169,12 +185,19 @@ export function PauseScreen({
   onQuit: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const touch = useTouch();
 
   return (
     <div className="screen paused" onClick={onResume}>
       <h2>PAUSED</h2>
       <button className="resume">
-        <kbd>F</kbd> Click to resume
+        {touch ? (
+          "Tap to resume"
+        ) : (
+          <>
+            <kbd>F</kbd> Click to resume
+          </>
+        )}
       </button>
       <div className="actions" onClick={(event) => event.stopPropagation()}>
         <button onClick={() => setOpen(true)}>
@@ -214,6 +237,7 @@ export function Results({
   onQuit: () => void;
 }) {
   const [sharing, setSharing] = useState(false);
+  const touch = useTouch();
   const accuracy = hud.shots ? Math.round((hud.hits / hud.shots) * 100) : 0;
   const headshotRate = hud.hits
     ? Math.round((hud.headshots / hud.hits) * 100)
@@ -256,8 +280,8 @@ export function Results({
           </button>
         ) : (
           <button className="primary" onClick={onRestart}>
-            <FontAwesomeIcon icon={faRotateRight} /> Play again (
-            {keyName(restartKey)})
+            <FontAwesomeIcon icon={faRotateRight} /> Play again
+            {!touch && ` (${keyName(restartKey)})`}
           </button>
         )}
         <button onClick={onQuit}>

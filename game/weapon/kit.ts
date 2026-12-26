@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeByMaterial } from "../merge";
 import type { Materials } from "./materials";
 import type { Model, Point } from "./types";
@@ -27,7 +28,11 @@ export function createKit(
     material: THREE.Material,
     parent = group,
   ) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    const radius = Math.min(w, h, d) * 0.32;
+    const mesh = new THREE.Mesh(
+      new RoundedBoxGeometry(w, h, d, 3, radius),
+      material,
+    );
     mesh.position.set(x, y, z);
     return add(mesh, parent);
   };
@@ -39,7 +44,7 @@ export function createKit(
     parent = group,
     x = 0,
   ) => {
-    const bevel = Math.min(0.006, width * 0.18);
+    const bevel = Math.min(0.009, width * 0.18);
     const shape = new THREE.Shape(
       points.map(([z, y]) => new THREE.Vector2(-z, y)),
     );
@@ -48,8 +53,8 @@ export function createKit(
       bevelThickness: bevel,
       bevelSize: bevel,
       bevelOffset: -bevel,
-      bevelSegments: 2,
-      curveSegments: 8,
+      bevelSegments: 4,
+      curveSegments: 16,
     });
     geometry.translate(0, 0, -(width / 2 - bevel));
     geometry.rotateY(Math.PI / 2);
@@ -69,12 +74,66 @@ export function createKit(
     endRadius = radius,
   ) => {
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(endRadius, radius, Math.abs(z1 - z0), 20),
+      new THREE.CylinderGeometry(endRadius, radius, Math.abs(z1 - z0), 32),
       material,
     );
     mesh.rotation.x = z1 < z0 ? -Math.PI / 2 : Math.PI / 2;
     mesh.position.set(x, y, (z0 + z1) / 2);
     return add(mesh, parent);
+  };
+  /** A round part, or a flat-sided one, centred at z on the barrel axis. */
+  const barrelRound = (
+    radius: number,
+    length: number,
+    y: number,
+    z: number,
+    material: THREE.Material,
+    sides = 20,
+    parent = group,
+  ) => {
+    const geometry = new THREE.CylinderGeometry(
+      radius,
+      radius,
+      length,
+      sides,
+      1,
+      false,
+      Math.PI / sides,
+    );
+    geometry.rotateX(Math.PI / 2);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(0, y, z);
+    return add(mesh, parent);
+  };
+  /** A ring round the barrel axis; `arc` less than a full turn leaves a hoop. */
+  const ring = (
+    y: number,
+    z: number,
+    radius: number,
+    thick: number,
+    material: THREE.Material,
+    parent = group,
+    arc = Math.PI * 2,
+  ) => {
+    const mesh = new THREE.Mesh(
+      new THREE.TorusGeometry(radius, thick, 12, 48, arc),
+      material,
+    );
+    mesh.position.set(0, y, z);
+    return add(mesh, parent);
+  };
+  /** A bent rod or cable through the points. */
+  const hose = (
+    points: [number, number, number][],
+    radius: number,
+    material: THREE.Material,
+    parent = group,
+  ) => {
+    const path = new THREE.CatmullRomCurve3(
+      points.map((point) => new THREE.Vector3(...point)),
+    );
+    const geometry = new THREE.TubeGeometry(path, 40, radius, 12);
+    return add(new THREE.Mesh(geometry, material), parent);
   };
   /** A cross pin or screw head showing on both sides. */
   const pin = (
@@ -85,7 +144,7 @@ export function createKit(
     material: THREE.Material = steel,
   ) => {
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, width, 12),
+      new THREE.CylinderGeometry(radius, radius, width, 20),
       material,
     );
     mesh.rotation.z = Math.PI / 2;
@@ -141,8 +200,8 @@ export function createKit(
     const length = direction.length();
     const geometry =
       endRadius === radius
-        ? new THREE.CapsuleGeometry(radius, length, 4, 10)
-        : new THREE.CylinderGeometry(endRadius, radius, length, 14);
+        ? new THREE.CapsuleGeometry(radius, length, 6, 16)
+        : new THREE.CylinderGeometry(endRadius, radius, length, 20);
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.copy(start).addScaledVector(direction, 0.5);
     mesh.quaternion.setFromUnitVectors(
@@ -244,16 +303,21 @@ export function createKit(
     forearm([-out - 0.012, y - 0.024, z + 0.035], [-0.3, y - 0.24, z + 0.45]);
     body = group;
   };
-  const reticle = (y: number, z: number) => {
+  const reticle = (y: number, z: number, dot?: number) => {
     const material = new THREE.MeshBasicMaterial({
-      color: 0x5dffb0,
+      color: dot ?? 0x5dffb0,
       transparent: true,
       depthTest: false,
+      toneMapped: false,
     });
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.0018, 0.0032, 20),
+      dot
+        ? new THREE.CircleGeometry(0.0019, 24)
+        : new THREE.RingGeometry(0.0018, 0.0032, 20),
       material,
     );
+    // A red dot is partly see-through, so it never hides what it marks.
+    material.userData.strength = dot ? 0.6 : 1;
     mesh.position.set(0, y, z);
     mesh.renderOrder = 1;
     mesh.userData.keep = true;
@@ -270,6 +334,9 @@ export function createKit(
     profile,
     tube,
     pin,
+    barrelRound,
+    ring,
+    hose,
     rail,
     guard,
     triggerHand,

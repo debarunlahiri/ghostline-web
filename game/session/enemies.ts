@@ -3,6 +3,7 @@ import { DANCE_MOVES } from "../animator";
 import { JUGGERNAUT_SECTOR, SUIT_SECTOR } from "../enemies";
 import { Bot, firstBlock, type BotAction, type BotWorld } from "../bots";
 import { SLAM_REACH, type BossEvent } from "../bots/boss";
+import { WEAPONS } from "../arsenal";
 import { QUALITY } from "../config";
 import {
   SPAWN_CLEARANCE,
@@ -17,6 +18,10 @@ export abstract class GameEnemies extends GameCombat {
   protected updateBots(dt: number) {
     const world: BotWorld = {
       eye: this.player.eye,
+      scope:
+        this.hud.ads && WEAPONS[this.equipped].scope
+          ? this.lookDirection()
+          : null,
       playerFeet: this.player.position,
       playerSpeed: this.player.speed,
       habits: this.habits,

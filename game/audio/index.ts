@@ -37,7 +37,8 @@ export class Sound {
       this.reverb.connect(this.input);
       buildBank(this.bank, context, context.sampleRate);
     }
-    if (this.context.state === "suspended") void this.context.resume();
+    // iOS also leaves it "interrupted" after a call or a switch of app.
+    if (this.context.state !== "running") void this.context.resume();
   }
 
   setVolume(volume: number) {
@@ -86,9 +87,9 @@ export class Sound {
   shot(weapon: WeaponId) {
     // Many overlapping shots, so each one is quieter.
     this.play(weapon, {
-      gain: weapon === "minigun" ? 0.55 : 0.8,
+      gain: weapon === "minigun" ? 0.42 : 0.8,
       wet: weapon === "sniper" || weapon === "shotgun" ? 0.4 : 0.22,
-      vary: 0.04,
+      vary: weapon === "minigun" ? 0.015 : 0.04,
     });
   }
 

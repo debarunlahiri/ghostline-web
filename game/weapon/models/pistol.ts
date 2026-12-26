@@ -20,6 +20,8 @@ export function buildPistol(materials: Materials): Model {
     finger,
     reticle,
     onSupport,
+    ring,
+    hose,
   } = createKit(materials, group, support);
 
   // Polymer frame with accessory rail and stippled grip
@@ -63,6 +65,21 @@ export function buildPistol(materials: Materials): Model {
   }
   box(0.044, 0.012, 0.062, 0, -0.163, 0.09, blued, mag).rotation.x = -0.06;
   box(0.03, 0.14, 0.038, 0, -0.092, 0.07, gunmetal, mag).rotation.x = -0.26;
+  // Weapon light under the rail, hammer and magazine release
+  tube(0.016, -0.075, -0.132, -0.034, gunmetal);
+  ring(-0.034, -0.132, 0.013, 0.0035, steel);
+  tube(0.011, -0.133, -0.134, -0.034, tritium);
+  box(0.02, 0.016, 0.046, 0, -0.022, -0.08, polymer);
+  hose(
+    [
+      [0, 0.012, 0.108],
+      [0, 0.03, 0.124],
+      [0, 0.044, 0.128],
+    ],
+    0.006,
+    steel,
+  );
+  pin(-0.03, 0.045, 0.046, 0.007, blued);
   guard(-0.035, 0.04, -0.014);
   pin(0.002, 0.02, 0.044);
   box(0.004, 0.007, 0.028, -0.021, 0.006, 0.03, steel);
@@ -87,8 +104,12 @@ export function buildPistol(materials: Materials): Model {
   }
   box(0.003, 0.016, 0.046, 0.0222, 0.05, -0.012, rubber, action);
   box(0.02, 0.003, 0.046, 0.01, 0.0625, -0.012, steel, action);
-  tube(0.009, -0.125, -0.134, 0.042, steel, action);
-  tube(0.0055, -0.134, -0.1345, 0.042, rubber, action);
+  // Ported compensator on the threaded muzzle
+  tube(0.009, -0.125, -0.136, 0.042, steel, action);
+  tube(0.017, -0.136, -0.17, 0.042, blued, action);
+  for (const z of [-0.146, -0.158])
+    box(0.022, 0.008, 0.006, 0, 0.058, z, rubber, action);
+  tube(0.0055, -0.17, -0.1705, 0.042, rubber, action);
   box(0.006, 0.014, 0.01, 0, 0.069, -0.115, blued, action);
   box(0.004, 0.004, 0.002, 0, 0.072, -0.1095, tritium, action);
   for (const side of [-0.012, 0.012]) {

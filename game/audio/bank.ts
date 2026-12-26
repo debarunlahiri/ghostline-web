@@ -94,14 +94,15 @@ export function buildBank(
     0.13,
   );
 
-  gun(
-    "minigun",
-    0.35,
-    0.007,
-    { low: 220, high: 3600, decay: 0.028 },
-    { from: 200, to: 65, decay: 0.028, gain: 0.8 },
-    0.07,
-  );
+  // No single crack stands out: at this rate the shots run into one roar, with
+  // the whine of the motor under it.
+  add("minigun", 0.3, 4, (tape) => {
+    tape.noise({ gain: 1.1, high: 120, low: 2200, decay: 0.045 });
+    tape.noise({ gain: 0.5, high: 1800, low: 7000, decay: 0.006 });
+    tape.thump({ from: 130, to: 45, decay: 0.05, gain: 1.3 });
+    tape.tone(96, 0.45, 0.2);
+    tape.drive(3);
+  });
   // Barrels ticking round faster and faster over a low motor grind.
   add("spin", 0.7, 2, (tape) => {
     tape.noise({ gain: 0.35, high: 80, low: 700, decay: 0.3, attack: 0.25 });

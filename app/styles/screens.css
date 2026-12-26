@@ -16,7 +16,9 @@
   margin-top: auto;
 }
 
-.screen > :last-child {
+/* A dialog is taken out of the column, so it must not count as the last item,
+   or the screen drops to the bottom while one is open. */
+.screen > :nth-last-child(1 of :not(dialog)) {
   margin-bottom: auto;
 }
 

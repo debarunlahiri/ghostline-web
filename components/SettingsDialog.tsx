@@ -37,6 +37,7 @@ import {
 } from "@/game/config";
 import Controls from "./Controls";
 import Crosshair from "./Crosshair";
+import { useTouch } from "./useTouch";
 
 const TABS = {
   graphics: {
@@ -196,7 +197,19 @@ export default function SettingsDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [tab, setTab] = useState<Tab>("graphics");
-  const { label, blurb, keys } = TABS[tab];
+  const touch = useTouch();
+  const { keys } = TABS[tab];
+  /** On a phone, the mouse tab is about looking and there are no keys. */
+  const labelOf = (key: Tab) =>
+    touch && key === "mouse" ? "Look" : TABS[key].label;
+  const label = labelOf(tab);
+  const blurb = !touch
+    ? TABS[tab].blurb
+    : tab === "mouse"
+      ? "How the view follows your finger."
+      : tab === "controls"
+        ? "How the game handles for you."
+        : TABS[tab].blurb;
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -236,7 +249,7 @@ export default function SettingsDialog({
                 onClick={() => setTab(key)}
               >
                 <FontAwesomeIcon icon={TABS[key].icon} fixedWidth />
-                {TABS[key].label}
+                {labelOf(key)}
               </button>
             ))}
           </nav>
@@ -406,24 +419,28 @@ export default function SettingsDialog({
                     onChange={(value) => set("autoReload", value)}
                   />
                 </Field>
-                <Field
-                  icon={faBed}
-                  label="Prone"
-                  hint="Press once, or keep the key held"
-                >
-                  <Choice
-                    options={[
-                      ["toggle", "Toggle"],
-                      ["hold", "Hold"],
-                    ]}
-                    value={settings.proneMode}
-                    onChange={(value) => set("proneMode", value)}
+                {!touch && (
+                  <Field
+                    icon={faBed}
+                    label="Prone"
+                    hint="Press once, or keep the key held"
+                  >
+                    <Choice
+                      options={[
+                        ["toggle", "Toggle"],
+                        ["hold", "Hold"],
+                      ]}
+                      value={settings.proneMode}
+                      onChange={(value) => set("proneMode", value)}
+                    />
+                  </Field>
+                )}
+                {!touch && (
+                  <Controls
+                    bindings={settings.bindings}
+                    onChange={(value) => set("bindings", value)}
                   />
-                </Field>
-                <Controls
-                  bindings={settings.bindings}
-                  onChange={(value) => set("bindings", value)}
-                />
+                )}
               </>
             )}
 

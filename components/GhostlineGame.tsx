@@ -13,14 +13,17 @@ import { loadBindings } from "@/game/controls";
 import { Game } from "@/game/Game";
 import Hud from "./Hud";
 import { MainMenu, PauseScreen, Results } from "./Menus";
+import TouchControls from "./TouchControls";
+import { useMedia, useTouch } from "./useTouch";
 
 config.autoAddCss = false;
 
 const SETTINGS_KEY = "ghostline.settings";
-// One-minute timed rounds keep the original key so earlier best scores survive.
-const bestKey = ({ mode, difficulty, duration }: Settings) =>
+// One-minute timed rounds and the district keep their original keys so earlier
+// best scores survive.
+const bestKey = ({ mode, map, difficulty, duration }: Settings) =>
   mode === "freeroam"
-    ? `ghostline.best.${difficulty}.freeroam`
+    ? `ghostline.best.${difficulty}.freeroam${map === "district" ? "" : `.${map}`}`
     : `ghostline.best.${difficulty}${duration === 60 ? "" : `.${duration}`}`;
 
 function read(key: string): string | null {
@@ -47,6 +50,8 @@ export default function GhostlineGame() {
   const [best, setBest] = useState(0);
   const [newBest, setNewBest] = useState(false);
   const [error, setError] = useState("");
+  const touch = useTouch();
+  const upright = useMedia("(orientation: portrait)");
 
   useEffect(() => {
     if (!stage.current) return;
@@ -97,11 +102,38 @@ export default function GhostlineGame() {
     setBest(Number(read(bestKey(next))) || 0);
   };
 
-  const play = () => game.current?.start();
   const inRound = hud.phase === "warmup" || hud.phase === "live";
+  const turnPhone = touch && upright && inRound;
+
+  useEffect(() => {
+    if (turnPhone && !hud.paused) game.current?.pause();
+  }, [turnPhone, hud.paused]);
+
+  /** Fills the screen and turns it sideways, where the browser allows. */
+  const fillScreen = async () => {
+    if (!touch) return;
+    try {
+      await document.documentElement.requestFullscreen?.();
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (to: "landscape") => Promise<void>;
+      };
+      await orientation.lock?.("landscape");
+    } catch {
+      // iPhones allow neither; the player turns the phone instead.
+    }
+  };
+
+  const play = () => {
+    game.current?.start();
+    void fillScreen();
+  };
+  const resume = () => {
+    game.current?.resume();
+    void fillScreen();
+  };
 
   return (
-    <main className="app">
+    <main className={touch ? "app on-touch" : "app"}>
       <div ref={stage} className="stage" />
       {inRound && <Hud
           hud={hud}
@@ -113,14 +145,24 @@ export default function GhostlineGame() {
           showFps={settings.showFps}
           bindings={settings.bindings}
         />}
+      {touch && inRound && !hud.paused && game.current && (
+        <TouchControls game={game.current} hud={hud} />
+      )}
       {inRound && hud.paused && (
         <PauseScreen
-          onResume={() => game.current?.resume()}
+          onResume={resume}
           onRestart={play}
           onQuit={() => game.current?.quit()}
           settings={settings}
           onChange={changeSettings}
         />
+      )}
+      {turnPhone && (
+        <div className="screen rotate">
+          <h2>TURN YOUR PHONE</h2>
+          <p>Ghostline plays sideways.</p>
+          <button onClick={() => game.current?.quit()}>Main menu</button>
+        </div>
       )}
       {hud.phase === "menu" && (
         <MainMenu

@@ -8,6 +8,20 @@ export type Phase = "menu" | "warmup" | "live" | "over";
 /** freeroam: the open district until you go down. timed: the training bay against the clock. */
 export type Mode = "freeroam" | "timed";
 
+/** The maps free roam can be played on. */
+export const MAPS = {
+  district: {
+    label: "District",
+    blurb: "Roam the district's rooftops and survive.",
+  },
+  dockyard: {
+    label: "Dockyard",
+    blurb: "Hold the harbour: freighter, warehouse and rail yard.",
+  },
+} as const;
+
+export type MapId = keyof typeof MAPS;
+
 /** Graphics presets. Auto changes the resolution to hold a smooth frame rate. */
 export const QUALITY = {
   auto: { label: "Auto", maxBots: 11 },
@@ -39,6 +53,8 @@ export interface Settings {
   showFps: boolean;
   bindings: Bindings;
   mode: Mode;
+  /** Used by free roam; a timed session is always in the training bay. */
+  map: MapId;
   difficulty: Difficulty;
   sensitivity: number;
   /** Multiplies the sensitivity while aiming. */
@@ -68,6 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFps: false,
   bindings: DEFAULT_BINDINGS,
   mode: "freeroam",
+  map: "district",
   difficulty: "agent",
   sensitivity: 1,
   aimSensitivity: 1,

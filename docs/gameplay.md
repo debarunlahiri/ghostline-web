@@ -6,7 +6,7 @@
 
 | | Free roam | Timed session |
 | --- | --- | --- |
-| Map | Open district, 88 × 88 m | Training bay with three halls |
+| Map | District or Dockyard, 88 × 88 m each | Training bay with three halls |
 | Starts | At once, with 2.5 s of quiet | When you walk through the green ring |
 | Ends | When you go down | When the clock runs out, or you go down |
 | Spare ammo | Limited | Unlimited |
@@ -17,7 +17,16 @@ Session lengths are 1, 2, 3 (default) or 5 minutes. Star targets are 1500, 3000
 and 4500 points per minute of session length, so a 3 minute session needs 4500,
 9000 and 13500.
 
-The district has four quarters, each a staircase of roofs (1.2 m, 3.2 m and
+Free roam has two maps, chosen on the main menu. Best scores are kept for each.
+
+The **Dockyard** is a harbour on a clear morning, with the sea all round. A
+freighter is moored along the north side, with gangways up to its deck and bridge.
+A walled warehouse stands to the west, a rail line with wagons to leap between and a
+locomotive crosses the middle, lorries stand parked, and an uneven container yard fills the east. Tall refrigerated
+units on the quay are there to wall run. Its own sky shows
+in the sectors that would be at dusk.
+
+The **District** has four quarters, each a staircase of roofs (1.2 m, 3.2 m and
 5.4 m) with gaps to leap, low walls to vault, a central tower and long walls for
 wall running.
 
@@ -35,7 +44,7 @@ These are the base values. Sectors scale them (see [Sectors](#sectors)).
 
 ## Settings
 
-Mode, difficulty and session length are chosen on the main menu. Everything else
+Mode, map, difficulty and session length are chosen on the main menu. Everything else
 is in the Settings dialog, which also opens from the pause screen. Its tabs are:
 
 | Tab | Settings |
@@ -44,7 +53,7 @@ is in the Settings dialog, which also opens from the pause screen. Its tabs are:
 | Display | Field of view, brightness, FPS counter |
 | Mouse | Sensitivity (0.2 to 3), aiming sensitivity, invert vertical |
 | Controls | Key and mouse button bindings |
-| Crosshair | Colour, size, centre dot |
+| Crosshair | Colour, size, centre dot (the shotgun always has its centre square) |
 | Audio | Volume, music volume |
 
 Each tab can be reset to its defaults.
@@ -59,6 +68,27 @@ pause screen offers Restart and Main menu.
 A round ends on a results screen showing your score, the sector reached, kills,
 accuracy, headshot rate and your best score. Free roam also shows how long you
 survived. A new personal best is called out. Press Y to play again.
+
+## Touch controls
+
+Phones and tablets get on-screen controls, and are played sideways. Turning the
+device upright pauses the round.
+
+| Touch | Action |
+| --- | --- |
+| Drag on the lower left | Move; push up past the ring to sprint |
+| Drag anywhere else | Look |
+| FIRE | Fire; drag on it to aim while firing |
+| AIM, CROUCH | Tap to start, tap again to stop |
+| JUMP | Jump, vault and climb |
+| NADE | Hold to aim, lift to throw; FIRE calls it off |
+| PLATE | Insert armour; hold to keep going |
+| RELOAD, MELEE, PRONE, SWAP | As named; SWAP steps through your weapons |
+| LAUNCH | Grenade launcher, in place of SWAP in the juggernaut suit |
+
+There is no leaning, silent walk or quick restart by touch. Restart is on the
+pause screen. Some phones start a song only on a tap, so the music may begin a
+moment late.
 
 ## Movement
 
@@ -93,7 +123,9 @@ sidearm. Scoping the sniper halves your speed.
 ## Shooting
 
 Bullets travel at each weapon's muzzle velocity, drop under gravity and vanish
-after 150 m.
+after 150 m. Both are exaggerated, so **lead a moving target and aim a little
+high at long range**. The sniper scope has ticks below the middle for about 40,
+60 and 80 m.
 
 The cone your shots can land in grows when you move faster than 1.7 m/s, when you
 are airborne and during sustained fire. It shrinks when you crouch or aim. A
@@ -114,23 +146,39 @@ Controls, you reload with the reload key.
 | Pump shotgun | 6 | 0.85 | 0.45 per shell | 40 × 9 | 17 × 9 | 12 × 9 |
 | Bolt sniper | 5 | 1.3 | 2.7 | 300 | 120 | 75 |
 | Sidearm | 12 | 0.15 | 1.15 | 105 | 30 | 22 |
-| Minigun | 150 | 0.045 (auto) | 4.2 | 70 | 18 | 14 |
+| Minigun | 200 | 0.03 (auto) | 4.2 | 47 | 12 | 9 |
 
 Damage is full up to a distance, then fades to a floor:
 
 | Weapon | Full damage up to (m) | Fade length (m) | Lowest share | Muzzle velocity (m/s) |
 | --- | --- | --- | --- | --- |
-| Assault rifle | 18 | 70 | 78% | 450 |
-| SMG | 10 | 40 | 55% | 320 |
-| Pump shotgun | 6 | 24 | 30% | 300 |
-| Bolt sniper | 100 | none | 100% | 700 |
-| Sidearm | 12 | 40 | 65% | 340 |
-| Minigun | 14 | 50 | 60% | 420 |
+| Assault rifle | 18 | 70 | 78% | 240 |
+| SMG | 10 | 40 | 55% | 180 |
+| Pump shotgun | 6 | 24 | 30% | 160 |
+| Bolt sniper | 100 | none | 100% | 220 |
+| Sidearm | 12 | 40 | 65% | 190 |
+| Minigun | 14 | 50 | 60% | 220 |
 
 The **minigun** unlocks in sector 3. It takes 0.6 s to spin up; holding aim keeps
-the barrels turning so it is ready.
+the barrels turning so it is ready. It is carried low at the waist, one hand on
+the rear grip and the other on the top handle, and so is the juggernaut's.
 
 In free roam you carry 5 spare magazines per weapon (2 for the minigun).
+
+**Handling.** The gun moves with you: it bobs with your stride, rolls into a
+strafe, trails a jump or fall, shifts when you crouch and settles when still.
+Aiming steadies most of it. Movement also widens your spread, as below.
+
+**Sights and crosshair.** The rifle aims with a small see-through red dot. The
+shotgun's crosshair is four corners round a small square, which move apart as
+its spread grows. The ammo counter on the gun hides while you aim; the HUD still
+shows your rounds.
+
+**Scoped** with the sniper, on your feet or crouched and with the zoom finished,
+the round goes exactly where you aim, before drop.
+
+**No-scoping.** The sniper can be fired from the hip. It is far looser than
+scoped, so it works best close up and standing still.
 
 **Accuracy.** The first round from a rested rifle, SMG, sidearm or minigun is
 much tighter than the ones after it. Aiming and crouching reduce both spread and
@@ -185,6 +233,10 @@ a time in sectors 5 and 6, and two of each from sector 7.
 
 What they do:
 
+- Keep their bodies clear of walls, blocks and ledge edges.
+- Turn their hips the way they are going while their chest stays on you, and
+  lower the gun across it when running flat out.
+- Notice a sniper scope resting on them and get out of sight, a moment later.
 - Drop in from above, turn to face you, and fire only after a reaction delay.
 - Strafe to hold their gun's preferred range and give ground if you walk up
   within 3.5 m.
@@ -208,6 +260,13 @@ What they do:
 - Dodge-roll, slide in (short-range guns) and jump, from sector 1. Heavies and
   marksmen do none of these.
 - Fall back to cover for a few seconds when first badly hurt.
+- **Sprint to cover as soon as they are hit**, in every sector, and to reload.
+  They prefer cover they can shoot over, then duck and pop up from it, and move
+  on if you flank them. They do not shoot while running. The juggernaut boss
+  stands its ground.
+- **Pick a place to fight from** with a view of you and something to duck behind,
+  spread out from each other. Runners, elites and some others come at your sides
+  and back. Marksmen look for high ground.
 - Troopers, breachers and elites throw grenades.
 
 An enemy that has not seen you for 8 s and is over 18 m away, or has not seen you
@@ -328,6 +387,7 @@ A shotgun blast counts once, however many pellets land.
 | Vault, climb or roll | 75 | Killed during that move |
 | Airborne | 50 | Killed while in the air |
 | Long shot | 50 | Over 30 m |
+| No scope | 100 | Sniper kill without looking through the scope |
 | Melee | 50 | Melee kill |
 | Drop kick | 100 | Melee kill while sliding or airborne |
 | Grenade | 25 | Grenade kill |
@@ -354,12 +414,16 @@ armour and you can wear three. Armour takes bullet and grenade damage in full
 until it is gone, and does nothing against falls. Firing, reloading, meleeing,
 throwing or switching weapon abandons the plate going in. You start with none.
 
-A killed enemy may drop one item, and an armour plate besides. Walk over it to collect; it disappears after
-25 s, and you only pick it up if you can use it. A message names what you got, or says that you are already full.
+A dead enemy leaves its gun, holding the rounds it had not fired (none if it was
+reloading). Walking over it adds them to your spare ammo for that weapon; a
+heavy's rounds go to the rifle. It may also drop another item and an armour plate.
+Grenades and armour plates lie as
+themselves; health and ammo are boxes, and a dropped gun is the gun. Walk over a drop to collect it; it disappears after 25 s, and you only pick it up
+if you can use it. A message names what you got, or says that you are already full.
 
 | Drop | Chance | Gives |
 | --- | --- | --- |
 | Health | 35%, only when you are under 60 | 35 health |
 | Armour | Always from enemies who wore armour; at least every second kill otherwise | 1 plate |
-| Ammo | 20% when under 60 health, otherwise 55% | One magazine per weapon, at most 50 rounds each (free roam only) |
 | Grenade | 10% | 1 grenade |
+| Gun | Every kill with rounds left (free roam only) | Its remaining rounds |

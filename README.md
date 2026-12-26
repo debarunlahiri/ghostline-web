@@ -29,9 +29,9 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Use a desktop browser with WebGL, a mouse and a
-keyboard, on macOS, Windows or Linux. There are no touch controls, so phones and
-tablets cannot play.
+Open http://localhost:3000. Use a browser with WebGL. On macOS, Windows and Linux
+you play with a mouse and keyboard; phones and tablets get
+[touch controls](docs/gameplay.md#touch-controls) and play sideways.
 
 Putting it online is covered in
 [Deploying](docs/development.md#deploying).
@@ -48,8 +48,8 @@ Other commands:
 
 ## Play
 
-**Free roam** (default) drops you into an open district with rooftops, gaps and
-wall-run walls. It lasts until you go down. Spare ammo is limited.
+**Free roam** (default) drops you into one of two open maps: the District, with
+rooftops, gaps and wall-run walls, or the Dockyard, a harbour with a moored freighter, a warehouse and a rail yard. It lasts until you go down. Spare ammo is limited.
 
 **Timed session** is the training bay: walk through the green ring to start the
 clock (1, 2, 3 or 5 minutes). Spare ammo is unlimited, and the round also ends if
@@ -74,7 +74,7 @@ still, so counter-strafe before firing.
 | 3 | Pump shotgun | Deadly up close; a shot interrupts reloading |
 | 4 | Bolt sniper | One body shot kills lighter enemies; only accurate scoped |
 | 5 | Sidearm | Quick to aim, semi-automatic |
-| 6 | Minigun | Unlocks in sector 3; 150 rounds; spins up before firing |
+| 6 | Minigun | Unlocks in sector 3; 200 rounds; spins up before firing |
 
 ### Controls
 

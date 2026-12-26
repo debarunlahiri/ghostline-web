@@ -193,15 +193,3 @@
     font-size: 20px;
   }
 }
-
-/* Phones and tablets: the game cannot be played by touch, so say so. */
-.needs-mouse {
-  display: none;
-  color: #ffd04d;
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .needs-mouse {
-    display: block;
-  }
-}

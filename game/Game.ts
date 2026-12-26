@@ -13,9 +13,9 @@ import {
   DURATIONS,
   INITIAL_HUD,
   QUALITY,
+  MAPS,
   LOW_HEALTH,
   type HudState,
-  type Mode,
   type Settings,
 } from "./config";
 import { Director } from "./director";
@@ -27,7 +27,12 @@ import {
   finaleLamps,
   sweepLamps,
 } from "./glow";
-import { buildArena, buildDistrict, GATE_Z } from "./level";
+import {
+  buildArena,
+  buildDistrict,
+  buildDockyard,
+  GATE_Z,
+} from "./level";
 import { NavGrid } from "./nav";
 import {
   SPRINT_OUT_SECONDS,
@@ -36,6 +41,13 @@ import {
   OPENING_SECONDS,
 } from "./session/constants";
 import { GameInput } from "./session/input";
+import { ammoFor } from "./session/scoring";
+
+const BUILDERS = {
+  bay: buildArena,
+  district: buildDistrict,
+  dockyard: buildDockyard,
+};
 
 export class Game extends GameInput {
   private readonly observer: ResizeObserver;
@@ -45,7 +57,7 @@ export class Game extends GameInput {
     onHud: (hud: HudState) => void,
   ) {
     super(container, onHud);
-    this.loadLevel(this.settings.mode);
+    this.loadLevel();
     this.player.reset(this.level.start);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(container);
@@ -62,14 +74,16 @@ export class Game extends GameInput {
     }
     this.sound.setVolume(settings.volume);
     this.sound.setMusicVolume(this.settings.musicVolume);
-    this.player.holdProne = this.settings.proneMode === "hold";
+    // Holding a button to stay down would tie up a thumb.
+    this.player.holdProne = !this.touch && this.settings.proneMode === "hold";
     this.settings.bindings = loadBindings(this.settings.bindings);
     if (!(this.settings.quality in QUALITY)) this.settings.quality = "auto";
+    if (!(this.settings.map in MAPS)) this.settings.map = "district";
     this.applyGraphics();
     this.resize();
     // The menu shows the map that is about to be played.
     if (this.hud.phase === "menu") {
-      this.loadLevel(this.settings.mode);
+      this.loadLevel();
       this.player.reset(this.level.start);
     }
   }
@@ -86,7 +100,9 @@ export class Game extends GameInput {
       this.announce(`SECTOR ${sector}`, headline);
     }
     if (this.director.rules.sector === SUIT_SECTOR) this.sound.playFight();
-    this.hud.paused = document.pointerLockElement !== this.renderer.domElement;
+    this.hud.paused =
+      !this.touch &&
+      document.pointerLockElement !== this.renderer.domElement;
     this.emit();
     this.lock();
   }
@@ -94,7 +110,9 @@ export class Game extends GameInput {
   resume() {
     if (this.hud.phase !== "warmup" && this.hud.phase !== "live") return;
     this.sound.unlock();
-    this.lock();
+    if (!this.touch) return this.lock();
+    this.hud.paused = false;
+    this.emit();
   }
 
   quit() {
@@ -146,12 +164,14 @@ export class Game extends GameInput {
     this.renderer.domElement.remove();
   }
 
-  /** Swaps in the map for a mode, building it the first time. */
-  private loadLevel(mode: Mode) {
-    let entry = this.levels[mode];
+  /** Swaps in the map for the chosen mode, building it the first time. */
+  private loadLevel() {
+    const { mode, map } = this.settings;
+    const key = mode === "timed" ? "bay" : map;
+    let entry = this.levels[key];
     if (!entry) {
-      const level = mode === "timed" ? buildArena() : buildDistrict();
-      entry = this.levels[mode] = {
+      const level = BUILDERS[key]();
+      entry = this.levels[key] = {
         level,
         nav: new NavGrid(level.solids, level.bounds),
       };
@@ -174,7 +194,7 @@ export class Game extends GameInput {
     this.disco.hide();
     this.fireworks.clear();
     this.clearBots();
-    this.loadLevel(this.settings.mode);
+    this.loadLevel();
     this.pickups.clear();
     this.grenades.clear();
     this.director = new Director(this.settings.difficulty);
@@ -295,13 +315,15 @@ export class Game extends GameInput {
     this.pickups.update(
       dt,
       this.player.position,
-      (kind) => this.collect(kind),
-      (kind) => {
+      (kind, load) => this.collect(kind, load),
+      (kind, load) => {
         const text = {
           health: "Health already full",
-          armour: "Plate pouch full",
-          ammo: "Spare ammo already full",
-          grenade: "Grenades already full",
+          armour: "Armour plates already full",
+          ammo: load
+            ? `${WEAPONS[ammoFor(load)].name} ammo already full`
+            : "Ammo already full for all weapons",
+          grenade: "Frag grenades already full",
         };
         this.hud.feed = { id: this.hud.feed.id + 1, text: text[kind] };
       },
@@ -335,14 +357,13 @@ export class Game extends GameInput {
         (id) => WEAPONS[id].sector === sector,
       );
       const news = unlocked
-        .map(
-          (id) =>
-            ` ${WEAPONS[id].short} unlocked: press ${keyName(
-              this.settings.bindings[
-                `weapon${LOADOUT.indexOf(id) + 1}` as Action
-              ],
-            )}.`,
-        )
+        .map((id) => {
+          const slot = `weapon${LOADOUT.indexOf(id) + 1}` as Action;
+          const how = this.touch
+            ? "tap SWAP"
+            : `press ${keyName(this.settings.bindings[slot])}`;
+          return ` ${WEAPONS[id].short} unlocked: ${how}.`;
+        })
         .join("");
       this.announce(`SECTOR ${sector}`, headline + news);
       if (sector === SUIT_SECTOR) {

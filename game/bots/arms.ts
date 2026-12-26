@@ -43,6 +43,11 @@ export abstract class BotArms extends BotBody {
   /** Grenades per throw, spread side by side when more than one. */
   protected volley = 1;
 
+  /** Rounds still in its gun; none while it reloads. */
+  get roundsLeft() {
+    return Math.max(0, this.ammo);
+  }
+
   /** Seconds it has wanted to fire with something in front of the gun. */
   protected blocked = 0;
 

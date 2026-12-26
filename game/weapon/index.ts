@@ -49,6 +49,9 @@ export class Weapon {
   private bobPhase = 0;
   private adsAmount = 0;
   private sprintAmount = 0;
+  /** How the body is moving, smoothed, so the gun lags and settles. */
+  private drift = { side: 0, ahead: 0, rise: 0, low: 0 };
+  private breath = 0;
   private swayX = 0;
   private swayY = 0;
   private meleeTime = 0;
@@ -109,6 +112,18 @@ export class Weapon {
       (Math.atan(Math.tan((55 * Math.PI) / 360) * narrow) * 360) / Math.PI,
     );
     this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * Where the muzzle of the held gun is drawn, from -1 to 1 across and up the
+   * screen. The gun has a camera of its own, so the world has to ask.
+   */
+  muzzleOnScreen() {
+    this.root.updateMatrixWorld();
+    this.camera.updateMatrixWorld();
+    return this.root
+      .localToWorld(this.flash.group.position.clone())
+      .project(this.camera);
   }
 
   equip(id: WeaponId) {
@@ -295,6 +310,18 @@ export class Weapon {
     dip: number,
     tilt: number,
     sprint: boolean,
+    /**
+     * Metres a second to the right, ahead and up, and how low the stance is:
+     * 0 standing, 1 crouched or prone.
+     */
+    body: {
+      side: number;
+      ahead: number;
+      rise: number;
+      low: number;
+      /** The footstep cycle the view bobs to; π is one step. */
+      stride: number;
+    },
   ) {
     const model = this.current;
     this.adsAmount = THREE.MathUtils.damp(this.adsAmount, ads ? 1 : 0, 16, dt);
@@ -308,7 +335,20 @@ export class Weapon {
       dt,
     );
     const run = this.sprintAmount;
-    if (grounded) this.bobPhase += dt * speed * 2.1;
+    const { drift } = this;
+    for (const key of ["side", "ahead", "rise", "low"] as const)
+      drift[key] = THREE.MathUtils.damp(drift[key], body[key], 9, dt);
+    const { clamp } = THREE.MathUtils;
+    // Aiming braces the gun, so it gives far less.
+    const loose = 1 - this.adsAmount * 0.85;
+    const side = clamp(drift.side / 6, -1, 1) * loose;
+    const ahead = clamp(drift.ahead / 6, -1, 1) * loose;
+    const rise = clamp(drift.rise / 7, -1, 1) * loose;
+    const low = drift.low * (1 - this.adsAmount);
+    this.breath += dt * 1.7;
+    const still = Math.max(0, 1 - speed) * loose;
+    const breathing = Math.sin(this.breath) * 0.0025 * still;
+    if (grounded) this.bobPhase = body.stride;
 
     const hip = 1 - this.adsAmount;
     const bob = Math.min(speed / 5, 1) * (0.2 + 0.8 * hip) * (1 + run * 1.4);
@@ -320,26 +360,47 @@ export class Weapon {
 
     this.root.position.set(
       THREE.MathUtils.lerp(model.hip.x, 0, this.adsAmount) +
-        Math.cos(this.bobPhase) * 0.008 * bob +
+        Math.cos(this.bobPhase) * 0.012 * bob +
         this.swayX -
+        side * 0.022 -
+        low * 0.02 -
         run * 0.05 -
         cant * 0.07,
       THREE.MathUtils.lerp(model.hip.y, -model.sight, this.adsAmount) +
-        Math.abs(Math.sin(this.bobPhase)) * 0.01 * bob +
+        Math.sin(this.bobPhase) ** 2 * 0.012 * bob +
         this.swayY +
         cant * 0.1 +
         seat * 0.014 -
         stowed * 0.3 -
         run * 0.045 +
-        dip * 0.25,
+        dip * 0.25 +
+        breathing -
+        // It trails behind a jump and floats up in a fall.
+        rise * 0.035 -
+        low * 0.012,
       THREE.MathUtils.lerp(model.hip.z, model.adsZ, this.adsAmount) +
-        this.kick * 0.035 -
+        this.kick * 0.035 +
+        // Pulled in going forward, pushed out backing away.
+        ahead * 0.022 -
         cant * 0.06,
     );
     this.root.rotation.set(
-      this.kick * 0.045 + cant * 0.16 + seat * 0.05 - stowed * 0.9 - run * 0.2,
-      0.045 * hip + run * 0.65 + cant * 0.1,
-      tilt + run * 0.2 + this.wallTilt * 0.12 - cant * 0.42,
+      this.kick * 0.045 +
+        cant * 0.16 +
+        seat * 0.05 -
+        stowed * 0.9 -
+        run * 0.2 +
+        rise * 0.09 +
+        Math.sin(this.bobPhase * 2) * 0.012 * bob,
+      0.045 * hip + run * 0.65 + cant * 0.1 + side * 0.035,
+      tilt +
+        run * 0.2 +
+        this.wallTilt * 0.12 -
+        cant * 0.42 -
+        // Rolls into a strafe, and cants a little when low.
+        side * 0.09 +
+        low * 0.08 +
+        Math.cos(this.bobPhase) * 0.02 * bob,
     );
     // Stow the gun while the hands are busy.
     const busy = this.traversalAmount;
@@ -370,7 +431,11 @@ export class Weapon {
       this.root.rotation.y += strike * 0.9;
       this.root.rotation.z += strike * 0.5;
     }
-    if (model.reticle) model.reticle.opacity = this.adsAmount;
+    if (model.reticle)
+      model.reticle.opacity =
+        this.adsAmount * (model.reticle.userData.strength ?? 1);
+    // Down the sights the counter would sit in the way; the HUD shows it too.
+    this.counter.mesh.visible = this.adsAmount < 0.5;
 
     this.flashTime = Math.max(0, this.flashTime - dt);
     const heat = this.flashTime / FLASH_SECONDS;
