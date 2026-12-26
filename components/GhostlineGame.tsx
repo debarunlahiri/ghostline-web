@@ -11,6 +11,8 @@ import {
 } from "@/game/config";
 import { loadBindings } from "@/game/controls";
 import { Game } from "@/game/Game";
+import { NO_CHEATS, type Cheats } from "@/game/session/state";
+import DevTools from "./DevTools";
 import Hud from "./Hud";
 import { MainMenu, PauseScreen, Results } from "./Menus";
 import TouchControls from "./TouchControls";
@@ -50,6 +52,8 @@ export default function GhostlineGame() {
   const [best, setBest] = useState(0);
   const [newBest, setNewBest] = useState(false);
   const [error, setError] = useState("");
+  const [devTools, setDevTools] = useState(false);
+  const [cheats, setCheats] = useState<Cheats>(NO_CHEATS);
   const touch = useTouch();
   const upright = useMedia("(orientation: portrait)");
 
@@ -87,6 +91,11 @@ export default function GhostlineGame() {
 
   useEffect(() => {
     if (hud.phase !== "over") return;
+    if (hud.dev) {
+      setNewBest(false);
+      setBest(Number(read(bestKey(settings))) || 0);
+      return;
+    }
     const previous = Number(read(bestKey(settings))) || 0;
     setNewBest(hud.score > previous);
     setBest(Math.max(previous, hud.score));
@@ -108,6 +117,20 @@ export default function GhostlineGame() {
   useEffect(() => {
     if (turnPhone && !hud.paused) game.current?.pause();
   }, [turnPhone, hud.paused]);
+
+  // The secret key: Ctrl + Shift + L, or Cmd + Shift + L on a Mac.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "KeyL" || !(event.ctrlKey || event.metaKey) || !event.shiftKey)
+        return;
+      event.preventDefault();
+      if (event.repeat) return;
+      game.current?.pause();
+      setDevTools(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /** Fills the screen and turns it sideways, where the browser allows. */
   const fillScreen = async () => {
@@ -181,6 +204,22 @@ export default function GhostlineGame() {
           restartKey={settings.bindings.restart}
           onRestart={play}
           onQuit={() => game.current?.quit()}
+        />
+      )}
+      {devTools && (
+        <DevTools
+          inRound={inRound}
+          sector={inRound ? hud.sector : 0}
+          cheats={cheats}
+          onCheats={(next) => {
+            setCheats(next);
+            game.current?.setCheats(next);
+          }}
+          onJump={(sector) => game.current?.jumpToSector(sector)}
+          onClear={() => game.current?.clearSector()}
+          onFinale={() => game.current?.playFinale()}
+          onRefill={() => game.current?.refill()}
+          onClose={() => setDevTools(false)}
         />
       )}
       {/* Only before a round starts and after it ends. */}

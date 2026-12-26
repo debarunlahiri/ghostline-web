@@ -151,6 +151,8 @@ export interface HudState {
   boss: number;
   /** The player is in the juggernaut suit. */
   juggernaut: boolean;
+  /** Dev tools were used this round, so its score does not count. */
+  dev: boolean;
   /** Every sector has been cleared. */
   won: boolean;
   /** The last sector has just fallen: plays the transition. */
@@ -202,6 +204,7 @@ export const INITIAL_HUD: HudState = {
   armour: 0,
   boss: 0,
   juggernaut: false,
+  dev: false,
   won: false,
   cleared: false,
   plates: 0,

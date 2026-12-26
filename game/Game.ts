@@ -15,6 +15,7 @@ import {
   QUALITY,
   MAPS,
   LOW_HEALTH,
+  ARMOUR,
   type HudState,
   type Settings,
 } from "./config";
@@ -39,9 +40,12 @@ import {
   fullMags,
   fullReserves,
   OPENING_SECONDS,
+  MAX_GRENADES,
+  MAX_SHELLS,
 } from "./session/constants";
 import { GameInput } from "./session/input";
 import { ammoFor } from "./session/scoring";
+import type { Cheats } from "./session/state";
 
 const BUILDERS = {
   bay: buildArena,
@@ -88,15 +92,15 @@ export class Game extends GameInput {
     }
   }
 
-  /** Begins a fresh round. */
-  start() {
+  /** Begins a fresh round. Only the dev tools start past sector 1. */
+  start(sector = 1) {
     this.sound.unlock();
-    this.resetRound();
+    this.resetRound(sector);
     // The training bay waits in its corridor; free roam starts at once.
     this.hud.phase = this.settings.mode === "timed" ? "warmup" : "live";
-    if (this.hud.phase === "live") {
-      this.quiet = OPENING_SECONDS;
-      const { sector, headline } = this.director.rules;
+    if (this.hud.phase === "live") this.quiet = OPENING_SECONDS;
+    if (this.hud.phase === "live" || sector > 1) {
+      const { headline } = this.director.rules;
       this.announce(`SECTOR ${sector}`, headline);
     }
     if (this.director.rules.sector === SUIT_SECTOR) this.sound.playFight();
@@ -112,6 +116,55 @@ export class Game extends GameInput {
     this.sound.unlock();
     if (!this.touch) return this.lock();
     this.hud.paused = false;
+    this.emit();
+  }
+
+  setCheats(cheats: Cheats) {
+    this.cheats = { ...cheats };
+    if (cheats.godMode || cheats.infiniteAmmo) this.hud.dev = true;
+    this.emit();
+  }
+
+  /** Dev tools: a fresh round that begins at the given sector. */
+  jumpToSector(sector: number) {
+    this.start(Math.min(SUIT_SECTOR, Math.max(1, Math.floor(sector))));
+    this.hud.dev = true;
+    this.emit();
+  }
+
+  /** Dev tools: ends the current sector as if its quota had been met. */
+  clearSector() {
+    if (this.hud.phase !== "warmup" && this.hud.phase !== "live") return;
+    if (this.director.breather > 0) return;
+    this.hud.dev = true;
+    this.hud.phase = "live";
+    this.clearBots();
+    this.director.clear();
+    if (this.director.rules.sector !== SUIT_SECTOR)
+      this.announce("SECTOR CLEAR", "Resupplied. Get ready.");
+    this.resupply();
+    this.emit();
+    this.resume();
+  }
+
+  /** Dev tools: straight to the show after the last sector. */
+  playFinale() {
+    this.jumpToSector(SUIT_SECTOR);
+    this.clearSector();
+  }
+
+  /** Dev tools: full health, armour and ammunition. */
+  refill() {
+    if (this.hud.phase !== "warmup" && this.hud.phase !== "live") return;
+    this.hud.dev = true;
+    this.resupply();
+    this.magazines = fullMags();
+    this.reloadTime = 0;
+    this.armour = this.hud.armour = ARMOUR.max;
+    this.hud.plates = ARMOUR.carry;
+    this.hud.grenades = MAX_GRENADES;
+    this.hud.shells = MAX_SHELLS;
+    this.hud.ammo = this.magazines[this.equipped];
     this.emit();
   }
 
@@ -187,7 +240,7 @@ export class Game extends GameInput {
     this.scene.fog = this.level.fog;
   }
 
-  private resetRound() {
+  private resetRound(sector = 1) {
     // Before the level changes, so the right lamps are put back.
     this.stopDance();
     this.sound.stopMusic();
@@ -197,7 +250,7 @@ export class Game extends GameInput {
     this.loadLevel();
     this.pickups.clear();
     this.grenades.clear();
-    this.director = new Director(this.settings.difficulty);
+    this.director = new Director(this.settings.difficulty, sector);
     this.applyTheme();
     this.reserves = fullReserves();
     this.meleeTime = 0;
@@ -244,6 +297,8 @@ export class Game extends GameInput {
       duration,
       timeLeft: duration,
       quota: this.director.rules.quota,
+      sector,
+      dev: this.cheats.godMode || this.cheats.infiniteAmmo,
     };
     if (this.director.rules.sector === SUIT_SECTOR) this.suitUp();
     // The training bay has targets waiting; in free roam they drop in.

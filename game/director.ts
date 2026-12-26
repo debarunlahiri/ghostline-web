@@ -26,8 +26,25 @@ export class Director {
   combo = 1;
   private comboTime = 0;
 
-  constructor(private difficulty: Difficulty) {
-    this.rules = sectorRules(1, difficulty);
+  constructor(
+    private difficulty: Difficulty,
+    sector = 1,
+  ) {
+    this.rules = sectorRules(sector, difficulty);
+  }
+
+  /** Dev tools: counts the sector's quota as met and starts the breather. */
+  clear() {
+    if (this.breather > 0) return;
+    this.sectorKills = this.rules.quota;
+    this.startBreather();
+  }
+
+  private startBreather() {
+    this.breather =
+      this.rules.sector === SUIT_SECTOR
+        ? INTRO_SECONDS + FINALE_SECONDS
+        : BREAK_SECONDS;
   }
 
   /** Counts a kill and returns its score. */
@@ -37,10 +54,7 @@ export class Director {
     const score = (base + bonus) * this.combo;
     if (this.breather === 0) {
       this.sectorKills += 1;
-      if (this.sectorKills >= this.rules.quota) this.breather =
-          this.rules.sector === SUIT_SECTOR
-            ? INTRO_SECONDS + FINALE_SECONDS
-            : BREAK_SECONDS;
+      if (this.sectorKills >= this.rules.quota) this.startBreather();
     }
     return score;
   }

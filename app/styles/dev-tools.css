@@ -1,0 +1,236 @@
+/* ---------- Dev tools ---------- */
+
+.dev-tools {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  color: #e8e8f4;
+  text-align: left;
+  background: #121727;
+  border: 1px solid #39425e;
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+  outline: none;
+}
+
+.dev-tools::backdrop {
+  background: rgba(5, 7, 14, 0.7);
+  backdrop-filter: blur(4px);
+}
+
+/* Fills the dialog, so that only a click on the backdrop lands on it. */
+.dev-body {
+  padding: 20px 22px 16px;
+}
+
+.dev-tools header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #262d45;
+}
+
+.dev-tools h3 {
+  font-size: 24px;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+.dev-tools header p {
+  margin-top: 2px;
+  font-size: 13px;
+  color: #8e97b5;
+}
+
+.dev-tools .dev-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+}
+
+.dev-tools section {
+  margin-top: 18px;
+}
+
+.dev-tools h4 {
+  margin-bottom: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7b8cff;
+}
+
+.dev-tools h4 span {
+  margin-left: 6px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: #8e97b5;
+}
+
+.dev-tools small {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #8e97b5;
+}
+
+.dev-tools section button {
+  border-radius: 10px;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+.dev-tools section button:not(:disabled):hover {
+  background: #252d45;
+}
+
+.dev-sectors {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dev-sectors button {
+  padding: 8px 4px;
+  text-align: center;
+  border-bottom: 3px solid var(--sky);
+}
+
+.dev-sectors button:hover {
+  transform: translateY(-2px);
+}
+
+.dev-sectors strong {
+  display: block;
+  font-size: 22px;
+  font-style: italic;
+  font-weight: 900;
+}
+
+.dev-tools .dev-sectors button.selected {
+  background: #5565e8;
+  border-color: #8c99ff;
+  border-bottom-color: var(--sky);
+}
+
+.dev-sectors .selected small {
+  color: #fff;
+}
+
+.dev-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dev-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 6px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dev-action svg {
+  font-size: 18px;
+  color: #7b8cff;
+}
+
+.dev-action small {
+  font-weight: 400;
+}
+
+.dev-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.dev-toggle + .dev-toggle {
+  margin-top: 8px;
+}
+
+.dev-toggle svg {
+  color: #7b8cff;
+}
+
+.dev-toggle span {
+  flex: 1;
+}
+
+/* The switch at the end of the row. */
+.dev-toggle i {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  background: #0b0f1c;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.dev-toggle i::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  content: "";
+  background: #8e97b5;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+
+.dev-toggle[aria-checked="true"] {
+  border-color: #8c99ff;
+}
+
+.dev-toggle[aria-checked="true"] i {
+  background: #5565e8;
+}
+
+.dev-toggle[aria-checked="true"] i::after {
+  background: #fff;
+  transform: translateX(16px);
+}
+
+.dev-tools footer {
+  margin-top: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: #8e97b5;
+}
+
+.dev-tools footer kbd {
+  margin-right: 4px;
+  padding: 0 6px;
+  font-size: 11px;
+}
+
+@media (max-width: 480px) {
+  .dev-sectors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dev-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

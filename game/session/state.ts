@@ -32,6 +32,13 @@ import { Rig } from "../rig";
 import { Weapon } from "../weapon";
 import { START_SCALE, fullMags, fullReserves } from "./constants";
 
+export interface Cheats {
+  godMode: boolean;
+  infiniteAmmo: boolean;
+}
+
+export const NO_CHEATS: Cheats = { godMode: false, infiniteAmmo: false };
+
 /** The state of a session, and the small helpers every part of it uses. */
 export abstract class GameState {
   protected readonly renderer: THREE.WebGLRenderer;
@@ -136,6 +143,8 @@ export abstract class GameState {
   protected caches = 0;
   /** The player is wearing the juggernaut suit. */
   protected juggernaut = false;
+  /** Set from the dev tools; they last until turned off or the page reloads. */
+  protected cheats: Cheats = { ...NO_CHEATS };
   /** Seconds before the suit can slam again. */
   protected slamWait = 0;
   /** Seconds before the launcher can fire again. */
@@ -245,7 +254,7 @@ export abstract class GameState {
 
   /** `direct` damage, such as a fall, goes straight past armour. */
   protected hurt(damage: number, from?: THREE.Vector3, direct = false) {
-    if (this.hud.phase !== "live") return;
+    if (this.hud.phase !== "live" || this.cheats.godMode) return;
     // Nothing can spoil the win.
     const { rules, breather } = this.director;
     if (rules.sector === SUIT_SECTOR && breather > 0) return;

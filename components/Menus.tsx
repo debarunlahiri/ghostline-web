@@ -265,6 +265,9 @@ export function Results({
       )}
       <p className="final">{formatNumber(hud.score)}</p>
       {newBest && <p className="new-best">New personal best</p>}
+      {hud.dev && (
+        <p className="tagline">Dev tools used: this score is not saved.</p>
+      )}
       <dl>
         {stats.map(([label, value]) => (
           <div key={label}>
@@ -274,7 +277,7 @@ export function Results({
         ))}
       </dl>
       <div className="actions">
-        {hud.won ? (
+        {hud.won && !hud.dev ? (
           <button className="primary" onClick={() => setSharing(true)}>
             <FontAwesomeIcon icon={faShareNodes} /> Share
           </button>

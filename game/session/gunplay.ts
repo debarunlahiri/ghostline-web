@@ -270,7 +270,8 @@ export abstract class GameGunplay extends GameScoring {
     this.triggerBuffer = 0;
     this.sinceShot = 0;
     // The suit carries its own belt, which never runs dry.
-    if (!this.juggernaut) this.magazines[spec.id] -= 1;
+    if (!this.juggernaut && !this.cheats.infiniteAmmo)
+      this.magazines[spec.id] -= 1;
     if (this.hud.phase === "live") this.hud.shots += 1;
 
     const origin = this.player.eye;
