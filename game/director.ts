@@ -113,7 +113,9 @@ const COLOURS = {
   ammo: 0xffc233,
   grenade: 0xff5a3a,
 };
+/** Seconds a drop lies before it goes. Ammo waits longer: the fight comes first. */
 const LIFETIME = 25;
+const AMMO_LIFETIME = 60;
 
 interface Shape {
   body: THREE.BufferGeometry[];
@@ -248,7 +250,8 @@ export class Pickups {
           item.mesh.position.z - feet.z,
         ) < 1.1 && Math.abs(item.mesh.position.y - 0.4 - feet.y) < 1.5;
       const taken = near && take(item.kind, item.load);
-      if (taken || item.age > LIFETIME) {
+      const lifetime = item.kind === "ammo" ? AMMO_LIFETIME : LIFETIME;
+      if (taken || item.age > lifetime) {
         item.mesh.removeFromParent();
         return false;
       }

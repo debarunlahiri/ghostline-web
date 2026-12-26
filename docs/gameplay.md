@@ -418,7 +418,7 @@ A dead enemy leaves its gun, holding the rounds it had not fired (none if it was
 reloading). Walking over it adds them to your spare ammo for that weapon; a
 heavy's rounds go to the rifle. It may also drop another item and an armour plate.
 Grenades and armour plates lie as
-themselves; health and ammo are boxes, and a dropped gun is the gun. Walk over a drop to collect it; it disappears after 25 s, and you only pick it up
+themselves; health and ammo are boxes, and a dropped gun is the gun. Walk over a drop to collect it; it disappears after 25 s (60 s for ammo and guns), and you only pick it up
 if you can use it. A message names what you got, or says that you are already full.
 
 | Drop | Chance | Gives |
