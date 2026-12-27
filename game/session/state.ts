@@ -23,6 +23,7 @@ import { Animator } from "../animator";
 import { Director, Pickups } from "../director";
 import { Effects } from "../effects";
 import { themeFor } from "../themes";
+import type { SniperMission } from "../sniper/mission";
 import { boostLamps, Glow } from "../glow";
 import { Grenades } from "../grenades";
 import type { Level } from "../level";
@@ -52,10 +53,12 @@ export abstract class GameState {
   );
 
   protected readonly levels: Partial<
-    Record<MapId | "bay", { level: Level; nav: NavGrid }>
+    Record<MapId | "bay" | "warzone", { level: Level; nav: NavGrid }>
   > = {};
 
   protected level!: Level;
+  /** The sniper round in progress; null in every other mode. */
+  protected mission: SniperMission | null = null;
   protected nav!: NavGrid;
   protected readonly pickups: Pickups;
   protected readonly grenades: Grenades;
@@ -211,7 +214,8 @@ export abstract class GameState {
     const armoured = before > 0;
     this.effects.damageNumber(bot, damage, zone === "head", armoured, blast);
     if (armoured && bot.plates === 0) this.effects.armourBreak(bot.chest);
-    if (bot.type.id === "juggernaut" && !killed) this.supplyFight(bot.healthLeft);
+    if (bot.type.id === "juggernaut" && !killed)
+      this.supplyFight(bot.healthLeft);
     return { killed, armoured };
   }
 
@@ -219,7 +223,12 @@ export abstract class GameState {
   protected supplyFight(left: number) {
     while (this.caches < 4 && left <= 1 - (this.caches + 1) * 0.2) {
       this.caches += 1;
-      const kinds: PickupKind["kind"][] = ["ammo", "armour", "armour", "grenade"];
+      const kinds: PickupKind["kind"][] = [
+        "ammo",
+        "armour",
+        "armour",
+        "grenade",
+      ];
       // Health comes with every second cache.
       if (this.caches % 2 === 0) kinds.push("health");
       for (const kind of kinds) {

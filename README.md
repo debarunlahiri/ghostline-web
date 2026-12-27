@@ -55,7 +55,12 @@ rooftops, gaps and wall-run walls, or the Dockyard, a harbour with a moored frei
 clock (1, 2, 3 or 5 minutes). Spare ammo is unlimited, and the round also ends if
 you go down.
 
-Both modes are split into sectors. Clearing a sector's kills restocks you and
+**Warzone** puts you on a rooftop over a war zone, a town laid out in districts
+from a market to the goons' headquarters. Carry a sniper and an assault rifle, allow for drop and
+wind, pick off the goons, spare the civilians and do not get seen. See the
+[warzone guide](docs/gameplay.md#warzone).
+
+Free roam and timed sessions are split into sectors. Clearing a sector's kills restocks you and
 starts a harder one. Chaining kills builds a score multiplier. Health does not
 come back on its own: each kill returns 25, and clearing a sector restores it.
 

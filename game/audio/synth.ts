@@ -81,6 +81,26 @@ export class Tape {
     });
   }
 
+  /** A siren: a tone that climbs and falls every `period` seconds. */
+  wail(
+    low: number,
+    high: number,
+    period: number,
+    seconds: number,
+    gain: number,
+  ) {
+    let phase = 0;
+    this.layer(0, seconds, (t) => {
+      const sweep = 0.5 - 0.5 * Math.cos((2 * Math.PI * t) / period);
+      phase += (2 * Math.PI * (low + (high - low) * sweep)) / this.rate;
+      const wave =
+        Math.sin(phase) +
+        Math.sin(phase * 2) * 0.35 +
+        Math.sin(phase * 3) * 0.15;
+      return wave * gain * 0.6 * Math.min(1, t / 0.2, (seconds - t) / 0.4);
+    });
+  }
+
   /** Saturation, which makes loud sounds dense instead of clipped. */
   drive(amount: number) {
     for (let i = 0; i < this.data.length; i++)

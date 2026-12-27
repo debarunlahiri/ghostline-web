@@ -84,6 +84,7 @@ Then play it. Worth covering after a gameplay change:
 | Sector ramp and when abilities unlock | `sectorRules` in `game/enemies.ts` |
 | Break length, combo, pickups and their shapes | `game/director.ts` |
 | How enemies pick cover and firing places | `game/bots/tactics.ts` |
+| When enemies hide, push or dodge | `game/bots/brain.ts`, `game/bots/moves.ts`, `game/bots/tuning.ts` |
 | Walking, running and other body poses | `game/animator.ts` |
 | First-person gun shapes and sights | `game/weapon/models/`, helpers in `game/weapon/kit.ts` |
 | Crosshair and sniper scope | `components/Crosshair.tsx`, `components/Scope.tsx` |
@@ -96,7 +97,9 @@ Then play it. Worth covering after a gameplay change:
 | Lights and fireworks | `game/glow.ts`, `game/disco.ts`, `game/fireworks.ts` |
 | Result card | `game/share-card.ts` and `app/share/card/route.tsx`; keep them alike. Shared shapes are in `game/card-art.ts` |
 | Grenade fuse and radius | `game/grenades.ts` |
-| Maps | `buildArena`, `buildDistrict`, `buildDockyard` in `game/level/`; the two free roam maps share `open.ts` |
+| Maps | `buildArena`, `buildDistrict`, `buildDockyard`, `buildWarzone` in `game/level/`; the two free roam maps share `open.ts` |
+| Sniper rifle parts and ballistics | `game/sniper/loadout.ts`, `game/sniper/physics.ts` |
+| Goons and civilians | `game/sniper/crowd.ts` |
 | Sounds | `buildBank` in `game/audio/bank.ts` |
 | HUD, menus, listed controls | `components/`, `app/styles/` |
 

@@ -73,15 +73,26 @@ const GROUPS: [title: string, controls: Control[]][] = [
     ],
   ],
   [
+    "Warzone",
+    [
+      [faRightLeft, "Sniper / assault rifle", { fixed: "1 / 2" }],
+      [faEye, "Hold breath (scoped)", "sprint"],
+      [faBullseye, "Zoom in (or wheel)", "zoomIn"],
+      [faBullseye, "Zoom out", "zoomOut"],
+      [faArrowUp, "Zero range up", "zeroUp"],
+      [faArrowDown, "Zero range down", "zeroDown"],
+      [faArrowRight, "Focus farther", "focusFar"],
+      [faArrowLeft, "Focus nearer", "focusNear"],
+    ],
+  ],
+  [
     "Weapons & game",
     [
-      ...LOADOUT.map(
-        (id, i): Control => [
-          faGun,
-          WEAPONS[id].short,
-          `weapon${i + 1}` as Action,
-        ],
-      ),
+      ...LOADOUT.map((id, i): Control => [
+        faGun,
+        WEAPONS[id].short,
+        `weapon${i + 1}` as Action,
+      ]),
       [faRightLeft, "Cycle weapons", { fixed: "Wheel" }],
       [faClockRotateLeft, "Last weapon", "lastWeapon"],
       [faBackwardStep, "Restart", "restart"],
@@ -91,10 +102,7 @@ const GROUPS: [title: string, controls: Control[]][] = [
 ];
 
 /** Takes the next key or mouse button, before anything else can act on it. */
-function useCapture(
-  active: boolean,
-  onInput: (code: string | null) => void,
-) {
+function useCapture(active: boolean, onInput: (code: string | null) => void) {
   useEffect(() => {
     if (!active) return;
     const swallow = (event: Event) => {
@@ -158,7 +166,7 @@ export default function Controls({
           <h3>{title}</h3>
           <ul>
             {controls.map(([icon, label, input]) => (
-              <li key={label}>
+              <li key={`${title} ${label}`}>
                 <FontAwesomeIcon icon={icon} fixedWidth />
                 <span>{label}</span>
                 <span className="keys">

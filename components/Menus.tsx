@@ -1,4 +1,5 @@
 import {
+  faCrosshairs,
   faGear,
   faHouse,
   faMap,
@@ -26,13 +27,19 @@ import { VERSION } from "@/game/patch-notes";
 import PatchNotes from "./PatchNotes";
 import SettingsDialog from "./SettingsDialog";
 import ShareDialog from "./ShareDialog";
+import SniperSetup from "./SniperSetup";
 import { useTouch } from "./useTouch";
 
-const MODE_ICONS = { freeroam: faMap, timed: faStopwatch };
+const MODE_ICONS = {
+  freeroam: faMap,
+  timed: faStopwatch,
+  sniper: faCrosshairs,
+};
 
 const MODES: Record<Mode, string> = {
   freeroam: "Free roam",
   timed: "Timed session",
+  sniper: "Warzone",
 };
 
 const formatClock = (seconds: number) =>
@@ -45,10 +52,10 @@ interface SettingsProps {
 
 function MatchOptions({ settings, onChange }: SettingsProps) {
   return (
-    <div className="settings">
+    <div className="settings match">
       <div className="row">
         <span>Mode</span>
-        <div className="choices">
+        <div className="choices segmented">
           {(Object.keys(MODES) as Mode[]).map((mode) => (
             <button
               key={mode}
@@ -63,7 +70,7 @@ function MatchOptions({ settings, onChange }: SettingsProps) {
       {settings.mode === "freeroam" && (
         <div className="row">
           <span>Map</span>
-          <div className="choices">
+          <div className="choices segmented">
             {(Object.keys(MAPS) as MapId[]).map((map) => (
               <button
                 key={map}
@@ -78,7 +85,7 @@ function MatchOptions({ settings, onChange }: SettingsProps) {
       )}
       <div className="row">
         <span>Difficulty</span>
-        <div className="choices">
+        <div className="choices segmented">
           {(Object.keys(DIFFICULTY) as Difficulty[]).map((key) => (
             <button
               key={key}
@@ -93,7 +100,7 @@ function MatchOptions({ settings, onChange }: SettingsProps) {
       {settings.mode === "timed" && (
         <div className="row">
           <span>Session length</span>
-          <div className="choices">
+          <div className="choices segmented">
             {DURATIONS.map((duration) => (
               <button
                 key={duration}
@@ -137,23 +144,35 @@ export function MainMenu({
 }: SettingsProps & { onPlay: () => void; best: number; error: string }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState(false);
+  const sniper = settings.mode === "sniper";
 
   return (
-    <div className="screen">
+    <div className={sniper ? "screen sniper-menu" : "screen"}>
       <h1>GHOSTLINE</h1>
       <p className="tagline">
-        {settings.mode === "freeroam"
-          ? `${(MAPS[settings.map] ?? MAPS.district).blurb} Every sector you clear brings tougher enemies.`
-          : `${settings.duration / 60} minute session in the training bay. Clear sectors before time runs out.`}
+        {settings.mode === "sniper"
+          ? "Take out the goons from your rooftop with a sniper and an assault rifle, spare the civilians, and do not get seen."
+          : settings.mode === "freeroam"
+            ? `${(MAPS[settings.map] ?? MAPS.district).blurb} Every sector you clear brings tougher enemies.`
+            : `${settings.duration / 60} minute session in the training bay. Clear sectors before time runs out.`}
       </p>
       {error ? <p className="error">{error}</p> : null}
       <MatchOptions settings={settings} onChange={onChange} />
-      <button className="primary" onClick={onPlay} disabled={Boolean(error)}>
-        <FontAwesomeIcon icon={faPlay} /> Start session
-      </button>
-      <button onClick={() => setOpen(true)}>
-        <FontAwesomeIcon icon={faGear} /> Settings
-      </button>
+      {sniper && (
+        <SniperSetup
+          setup={settings.sniper}
+          onChange={(setup) => onChange({ ...settings, sniper: setup })}
+        />
+      )}
+      <div className="actions menu-actions">
+        <button className="primary" onClick={onPlay} disabled={Boolean(error)}>
+          <FontAwesomeIcon icon={faPlay} />{" "}
+          {sniper ? "Start mission" : "Start session"}
+        </button>
+        <button onClick={() => setOpen(true)}>
+          <FontAwesomeIcon icon={faGear} /> Settings
+        </button>
+      </div>
       <p className="best">
         <FontAwesomeIcon icon={faTrophy} /> Best score: {formatNumber(best)}
       </p>
@@ -242,11 +261,13 @@ export function Results({
   const headshotRate = hud.hits
     ? Math.round((hud.headshots / hud.hits) * 100)
     : 0;
+  const { sniper } = hud;
   const stats = [
-    ["Sector", hud.sector],
+    sniper ? ["Civilians hit", sniper.civiliansHit] : ["Sector", hud.sector],
     ["Kills", formatNumber(hud.kills)],
     ["Accuracy", `${accuracy}%`],
     ["Headshot rate", `${headshotRate}%`],
+    ...(sniper ? [["Longest kill", `${sniper.longest} m`]] : []),
     ["Best", formatNumber(best)],
   ];
 
@@ -254,12 +275,20 @@ export function Results({
     <div className={hud.won ? "screen victory" : "screen"}>
       <h2>
         {hud.won
-          ? "CONGRATULATIONS"
+          ? sniper
+            ? "MISSION COMPLETE"
+            : "CONGRATULATIONS"
           : hud.health === 0
             ? "YOU WENT DOWN"
-            : "SESSION COMPLETE"}
+            : sniper
+              ? "OUT OF AMMO"
+              : "SESSION COMPLETE"}
       </h2>
-      {hud.won && <p className="tagline">You have cleared all sectors.</p>}
+      {hud.won && (
+        <p className="tagline">
+          {sniper ? "Every goon is down." : "You have cleared all sectors."}
+        </p>
+      )}
       {hud.mode === "freeroam" && (
         <p className="tagline">Survived {formatClock(hud.elapsed)}</p>
       )}
@@ -277,7 +306,7 @@ export function Results({
         ))}
       </dl>
       <div className="actions">
-        {hud.won && !hud.dev ? (
+        {hud.won && !hud.dev && !sniper ? (
           <button className="primary" onClick={() => setSharing(true)}>
             <FontAwesomeIcon icon={faShareNodes} /> Share
           </button>

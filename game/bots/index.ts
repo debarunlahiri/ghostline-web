@@ -6,7 +6,6 @@ import {
   type DeathStyle,
   type Motion,
 } from "../animator";
-import type { Waypoint } from "../nav";
 import {
   ARCHETYPES,
   ENEMY_GUNS,
@@ -20,18 +19,15 @@ import {
   TOSS_SECONDS,
   SPAWN_SECONDS,
   SPAWN_HEIGHT,
-  ROLL_SECONDS,
-  SLIDE_SECONDS,
   GRAVITY,
-  PERSONAL_SPACE,
   BACK_OFF_SPEED,
   type BotWorld,
   type BotAction,
 } from "./types";
 import { hasLineOfSight } from "./sight";
-import { BotArms } from "./arms";
+import { BOLD_SECTOR, EVADE_SECONDS } from "./tuning";
+import { BotBrain } from "./brain";
 import { Boss, type BossEvent } from "./boss";
-import { findCover, findPost } from "./tactics";
 
 const trim = new THREE.MeshStandardMaterial({
   color: 0x16161b,
@@ -44,49 +40,17 @@ const visor = new THREE.MeshBasicMaterial({
   toneMapped: false,
 });
 
-export class Bot extends BotArms {
+export class Bot extends BotBrain {
   /** Set for a juggernaut only. */
-  private readonly boss: Boss | null = null;
+  protected readonly boss: Boss | null = null;
   readonly group: THREE.Group;
   readonly hitMeshes: THREE.Mesh[];
   readonly type;
+  protected readonly bold: boolean;
   health: number;
-  /** How it likes to fight just now, and for how much longer. */
-  private stance: "stand" | "crouch" | "prone" = "crouch";
-  private stanceTime = 0;
-  /** Seconds left falling back after being badly hurt, which happens once. */
-  private retreatTime = 0;
-  private retreated = false;
-  /** Seconds it still feels shot at, and wants to be out of sight. */
-  private pressure = 0;
-  /** How long it has been using its cover. */
-  private coverTime = 0;
-  private coverSearch = 0;
-  /** Seconds a scope has been on it without its acting yet. */
-  private watched = 0;
-  /** Sprinting to cover, with its back to you if need be. */
-  private running = false;
-  /** Popped up to shoot from cover, or ducked, and for how much longer. */
-  private peeking = false;
-  private peekTime = 0;
-  /** The place it has chosen to fight from, and when to think again. */
-  private post: THREE.Vector3 | null = null;
-  private postTime = Math.random();
-  /** Seconds to wait at a post it has reached, watching for you. */
-  private holdTime = 0;
-  private readonly flanker = Math.random() < 0.35;
   private readonly healthScale: number;
-  /** The side it has to lean to even to see the player, or 0. */
-  private peek = 0;
-  private wantedLean = 0;
-  /** Seconds to stay up after finding cover in the way while low. */
-  private standTime = 0;
   /** Armour left. It takes hits before health does. */
   plates: number;
-
-  /** Seconds since it last had sight of the player. */
-  unseen = 0;
-
   protected readonly gunSpec;
   private readonly rig: Rig;
   private readonly animator: Animator;
@@ -94,27 +58,14 @@ export class Bot extends BotArms {
   protected readonly grips: ReturnType<typeof enemyGunModel>["grips"];
   private readonly cloth: THREE.MeshStandardMaterial;
   private readonly armour: THREE.MeshStandardMaterial;
-  private age = 0;
   private deathTime = 0;
   private deathStyle: DeathStyle = "back";
-  private heading = 0;
   private pitch = 0;
-  private strafeDirection = Math.random() < 0.5 ? -1 : 1;
-  private strafeTimer = 0;
-  private path: Waypoint[] = [];
-  private repathTimer = Math.random();
-  private rollTime = 0;
-  private slideTime = 0;
-  private readonly burstDirection = new THREE.Vector3();
-  private abilityCooldown = 1.5 + Math.random() * 2;
   private crouch = 0;
-  private lastSeen = 99;
   private flinch = 0;
-  private flash = 0;
   private stun = 0;
   private spawnTime = 0;
   private readonly floor: number;
-
   /** Highest it can start without poking through a ceiling. */
   private readonly dropHeight: number;
 
@@ -126,6 +77,7 @@ export class Bot extends BotArms {
   ) {
     super();
     this.type = ARCHETYPES[archetype];
+    this.bold = rules.sector >= BOLD_SECTOR;
     this.gunSpec = ENEMY_GUNS[this.type.gun];
     // Armour is carved out of the total, so it does not make anything tougher.
     const total = this.type.health * rules.health;
@@ -212,11 +164,12 @@ export class Bot extends BotArms {
     this.lastSeen = Math.min(this.lastSeen, 0.5);
     // Under fire it is in the fight, however far off it is.
     this.unseen = 0;
-    // Run for it at once. Only a juggernaut stands and takes it.
+    // React at once, unless it is a juggernaut, which just takes it.
     if (!heavy) this.alarm(3);
     if (this.health > 0) {
       const full = this.type.health * this.healthScale;
-      if (!heavy && !this.retreated && this.health + this.plates < full * 0.45) {
+      const badly = this.health + this.plates < full * 0.45;
+      if (!heavy && !this.bold && !this.retreated && badly) {
         this.retreated = true;
         this.retreatTime = 3;
       }
@@ -232,33 +185,6 @@ export class Bot extends BotArms {
     else this.deathStyle = "back";
     this.removeLaser();
     return true;
-  }
-
-  /** Drops what it was doing and gets out of sight. */
-  private alarm(seconds: number) {
-    this.pressure = Math.max(this.pressure, seconds);
-    this.prone = false;
-    this.post = null;
-    if (!this.cover) this.coverSearch = Math.min(this.coverSearch, 0);
-    // Ducks, if it was up from cover.
-    this.peeking = false;
-    this.peekTime = 0.7;
-  }
-
-  /** Notices a sniper scope resting on it, after a moment to react. */
-  private watchForScope(dt: number, world: BotWorld) {
-    const { scope, eye } = world;
-    const chest = this.chest;
-    // Within about six degrees of the middle of the scope, and in view.
-    const aimedAt =
-      scope !== null &&
-      chest.clone().sub(eye).normalize().dot(scope) > 0.994 &&
-      hasLineOfSight(chest, eye, world.solids);
-    this.watched = aimedAt ? this.watched + dt : 0;
-    // Quick enough to be a threat, slow enough to be shot by a quick scope.
-    if (this.watched < 0.25 + world.rules.reaction * 0.4) return;
-    this.watched = 0;
-    this.alarm(2);
   }
 
   update(dt: number, world: BotWorld): BotAction {
@@ -294,6 +220,15 @@ export class Bot extends BotArms {
     this.postTime -= dt;
     this.holdTime -= dt;
     if (!this.boss && world.combat) this.watchForScope(dt, world);
+    this.underFire = Math.max(0, this.underFire - dt);
+    // Shots coming its way, whether or not they land.
+    if (
+      this.bold &&
+      world.firing &&
+      this.lastSeen < 0.5 &&
+      this.chest.sub(world.eye).normalize().dot(world.firing) > 0.9
+    )
+      this.underFire = EVADE_SECONDS;
     this.abilityCooldown -= dt;
     this.grenadeCooldown -= dt;
 
@@ -540,414 +475,6 @@ export class Bot extends BotArms {
     );
     this.group.rotation.y = this.heading;
     this.animator.update(dt, { ...IDLE_INPUT, motion: "spawn", progress: t });
-  }
-
-  /** Decides where to walk, and when to use an ability. */
-  private think(
-    dt: number,
-    world: BotWorld,
-    visible: boolean,
-    distance: number,
-    toPlayer: THREE.Vector3,
-  ) {
-    const { rules, nav, eye } = world;
-    const spec = this.gunSpec;
-    const engaged = visible && this.seenFor > 0.15;
-    const speed =
-      rules.speed * this.type.speed * (this.boss?.enraged ? 1.6 : 1);
-    const move = new THREE.Vector3();
-    const wasLow = this.crouching || this.prone;
-    this.crouching = false;
-
-    // A juggernaut uses no tricks: it walks you down and keeps firing.
-    if (this.type.id === "juggernaut") {
-      const move = new THREE.Vector3();
-      if (!visible || distance > (this.boss?.enraged ? 4 : 7) || this.blocked > 0.3)
-        this.followPath(dt, world, move, eye);
-      if (move.lengthSq() > 0.0001) {
-        move.normalize().multiplyScalar(speed * dt);
-        this.step(move.x, move.z, nav);
-      }
-      return;
-    }
-
-    // Badly hurt, reloading or being shot at: get out of sight.
-    const hiding =
-      this.reloadTime > 0 || this.retreatTime > 0 || this.pressure > 0;
-    if (hiding && world.combat && !this.cover && this.coverSearch <= 0) {
-      this.coverSearch = 0.6;
-      this.cover = findCover(world, this.position, this.type.size);
-      if (this.cover) {
-        this.coverTime = 0;
-        this.path = [];
-        this.repathTimer = 0;
-      }
-    }
-
-    this.stanceTime -= dt;
-    if (this.stanceTime <= 0) {
-      const roll = Math.random();
-      this.stance = roll < 0.5 ? "crouch" : roll < 0.75 ? "stand" : "prone";
-      this.stanceTime = 2 + Math.random() * 2;
-    }
-    // Not while being shot at: then it keeps moving.
-    if (engaged && this.reloadTime === 0 && !this.cover && this.pressure === 0) {
-      const blocked = this.blocked > 0.15;
-      // Low behind something: stand up to shoot over it.
-      if (blocked && wasLow) {
-        this.prone = false;
-        this.standTime = 2.5;
-        return;
-      }
-      let lean = this.findLean(eye, this.heading, world.solids);
-      if (lean === 0 && this.peek !== 0) lean = this.peek;
-      if (lean) {
-        // Hold the cover and tilt out from it.
-        this.wantedLean = lean;
-        this.crouching = wasLow;
-        this.prone = false;
-        this.path = [];
-        return;
-      }
-      if (lean === null && blocked) {
-        // No angle from here, so shuffle along until there is one.
-        this.prone = false;
-        this.strafeTimer -= dt;
-        if (this.strafeTimer <= 0) {
-          this.strafeDirection *= -1;
-          this.strafeTimer = 0.8 + Math.random();
-        }
-        const pace = speed * 0.7 * this.strafeDirection * dt;
-        if (!this.step(toPlayer.z * pace, -toPlayer.x * pace, nav))
-          this.strafeTimer = 0;
-        this.separate(world.bots, nav, dt);
-        return;
-      }
-    }
-
-    if (this.cover) {
-      this.prone = false;
-      this.coverTime += dt;
-      const gap = Math.hypot(
-        this.cover.x - this.position.x,
-        this.cover.z - this.position.z,
-      );
-      this.running = gap >= 0.7;
-      if (!this.running) {
-        this.path = [];
-        this.peekTime -= dt;
-        if (this.peekTime <= 0) {
-          this.peeking = !this.peeking;
-          // Up for long enough to react and fire.
-          this.peekTime = this.peeking
-            ? rules.reaction + 1 + Math.random()
-            : 0.6 + Math.random() * 0.9;
-        }
-        const up = this.peeking && this.reloadTime === 0;
-        this.crouching = !up;
-        if (up && this.peek !== 0) this.wantedLean = this.peek;
-        // Flanked, or stayed long enough: move on.
-        if (
-          this.coverTime > 8 ||
-          (!up && this.coverTime > 1 && this.seesFrom(0.9, eye, world))
-        )
-          this.leaveCover();
-      } else {
-        this.followPath(dt, world, move, eye, this.cover);
-        // It cannot be reached after all.
-        if (this.coverTime > 6) this.leaveCover();
-      }
-      this.walk(dt, world, move, Math.max(4.5, speed * 1.7));
-      return;
-    }
-
-    if (this.pressure > 0) {
-      this.prone = false;
-      this.stance = "stand";
-    }
-
-    if (this.prone) {
-      if (visible && distance > 6 && this.stance === "prone") return;
-      this.prone = false;
-    }
-
-    if (engaged) this.useAbility(world, distance, toPlayer);
-    if (
-      this.traversal ||
-      this.rollTime > 0 ||
-      this.slideTime > 0 ||
-      this.airVelocity > 0
-    )
-      return;
-
-    // Pick somewhere to fight from, and go there rather than straight at you.
-    if (world.combat && this.postTime <= 0 && this.airHeight === 0) {
-      this.postTime = 5 + Math.random() * 4;
-      const sniper = this.type.id === "marksman";
-      this.post = findPost(world, {
-        from: this.position,
-        size: this.type.size,
-        range: spec.range,
-        flank:
-          !sniper &&
-          (this.flanker ||
-            this.type.id === "runner" ||
-            this.type.id === "elite"),
-        climb: sniper ? 1.4 : this.type.id === "heavy" ? 0.8 : 0.4,
-      });
-      this.repathTimer = 0;
-    }
-    if (this.post && this.position.distanceTo(this.post) < 0.8) {
-      this.post = null;
-      this.holdTime = 2 + Math.random() * 2;
-    }
-
-    // A player who is low and slow is a shot worth stopping for.
-    if (this.post && !(engaged && world.easyTarget)) {
-      this.followPath(dt, world, move, eye, this.post);
-      // No way there, so think of something else.
-      if (this.path.length === 0 && !this.traversal && move.lengthSq() === 0)
-        this.post = null;
-    } else if (
-      engaged &&
-      world.easyTarget &&
-      distance < spec.range * 1.6 &&
-      // Not while hanging between two levels of a route.
-      this.airHeight === 0
-    ) {
-      // Stop, get low and take the shot, whatever the sector.
-      this.path = [];
-      if (
-        this.stance === "prone" &&
-        distance > 10 &&
-        this.seesFrom(0.4, eye, world)
-      )
-        this.goProne(world);
-      else
-        this.crouching =
-          this.stance !== "stand" && this.seesFrom(1.2, eye, world);
-    } else if (engaged && distance < spec.range * 1.6) {
-      // Strafe, closing in or backing off to keep a preferred range.
-      this.path = [];
-      this.repathTimer = 0;
-      this.strafeTimer -= dt;
-      if (this.strafeTimer <= 0) {
-        this.strafeDirection *= -1;
-        this.strafeTimer = 0.45 + Math.random() * 1.1;
-        this.crouching = false;
-      }
-      const approach =
-        distance > spec.range ? 0.8 : distance < spec.range * 0.5 ? -0.8 : 0;
-      // Snipers and crouching shooters hold still to aim.
-      const kneeling =
-        this.stance === "crouch" && this.burst > 0 && spec.id !== "shotgun";
-      const planted =
-        kneeling ||
-        this.windup > 0 ||
-        (
-          this.burst > 0 &&
-          spec.id !== "smg" &&
-          spec.id !== "shotgun");
-      this.crouching = kneeling || planted;
-      // Long-range shooters sometimes go prone once they have settled.
-      if (
-        planted &&
-        distance > 14 &&
-        (this.type.id === "marksman" || this.type.id === "heavy") &&
-        this.stance === "prone" &&
-        this.seesFrom(0.4, eye, world)
-      )
-        this.goProne(world);
-      if (!planted) {
-        move
-          .set(
-            toPlayer.z * this.strafeDirection,
-            0,
-            -toPlayer.x * this.strafeDirection,
-          )
-          .addScaledVector(toPlayer, approach);
-      }
-    } else if (this.holdTime <= 0) {
-      this.followPath(dt, world, move, eye);
-    }
-
-    this.walk(dt, world, move, speed * (engaged ? 0.75 : 1));
-  }
-
-  /** Takes a step the way it wants to go, and keeps clear of the others. */
-  private walk(
-    dt: number,
-    world: BotWorld,
-    move: THREE.Vector3,
-    speed: number,
-  ) {
-    const { nav } = world;
-    if (move.lengthSq() > 0.0001) {
-      move.normalize();
-      const pace =
-        speed *
-        (this.crouching ? 0.5 : 1) *
-        (this.tossTime > 0 ? 0.4 : 1);
-      if (!this.step(move.x * pace * dt, move.z * pace * dt, nav)) {
-        this.strafeDirection *= -1;
-        this.strafeTimer = 0.5;
-        this.repathTimer = 0;
-      }
-    }
-    this.separate(world.bots, nav, dt);
-  }
-
-  private leaveCover() {
-    this.cover = null;
-    this.running = false;
-    this.pressure = 0;
-    this.coverSearch = 0.5;
-    this.postTime = 0;
-    this.path = [];
-    this.repathTimer = 0;
-  }
-
-  /** Whether the player would still be in view from this height off the ground. */
-  private seesFrom(height: number, eye: THREE.Vector3, world: BotWorld) {
-    const from = this.position.clone();
-    from.y += height * this.type.size;
-    return hasLineOfSight(from, eye, world.solids);
-  }
-
-  /** Which side it could lean out to and see the player, or 0 for neither. */
-  private peekSide(
-    head: THREE.Vector3,
-    toPlayer: THREE.Vector3,
-    world: BotWorld,
-  ) {
-    const side = new THREE.Vector3(toPlayer.z, 0, -toPlayer.x);
-    for (const lean of [1, -1]) {
-      const out = head.clone().addScaledVector(side, lean * 0.45);
-      if (
-        hasLineOfSight(head, out, world.solids) &&
-        hasLineOfSight(out, world.eye, world.solids)
-      )
-        return lean;
-    }
-    return 0;
-  }
-
-  /** Lies down, unless its head or legs would end up inside something. */
-  private goProne(world: BotWorld) {
-    const { x, y, z } = this.position;
-    if (this.standTime > 0 || !world.nav.isFree(x, y, z, 0.9 * this.type.size))
-      return;
-    this.prone = true;
-    this.crouching = false;
-  }
-
-  private followPath(
-    dt: number,
-    world: BotWorld,
-    move: THREE.Vector3,
-    eye: THREE.Vector3,
-    /** Where to go instead of after the player. */
-    to?: THREE.Vector3,
-  ) {
-    const { nav, combat } = world;
-    this.repathTimer -= dt;
-    // Every enemy hunts in combat; otherwise they patrol.
-    const chasing = combat;
-    if (this.repathTimer <= 0) {
-      const goal = to
-        ? to
-        : chasing
-        ? new THREE.Vector3(eye.x, world.playerFeet.y, eye.z)
-        : nav.randomPointNear(this.position, 14);
-      // Even before parkour unlocks, they climb after a player who is up high.
-      this.path = goal ? nav.path(this.position, goal, true) : [];
-      // Spread repaths out so the bots do not all search on one frame.
-      this.repathTimer = (chasing ? 1.4 : 4) + Math.random();
-    }
-    // Skip waypoints that can be walked past in a straight line.
-    while (
-      this.path.length > 1 &&
-      this.path[0].move === "walk" &&
-      this.path[1].move === "walk" &&
-      nav.isClear(this.position, this.path[1].point)
-    ) {
-      this.path.shift();
-    }
-    const next = this.path[0];
-    if (!next) return;
-    if (next.move !== "walk") {
-      this.startTraversal(next.point, next.move);
-      this.path.shift();
-      return;
-    }
-    move.subVectors(next.point, this.position).setY(0);
-    if (move.length() < 0.35) {
-      this.path.shift();
-      if (this.path.length === 0)
-        this.repathTimer = Math.min(this.repathTimer, 0.5);
-      move.set(0, 0, 0);
-    }
-  }
-
-  /** Dodge rolls, slides and combat jumps, unlocked in later sectors. */
-  private useAbility(
-    world: BotWorld,
-    distance: number,
-    toPlayer: THREE.Vector3,
-  ) {
-    const { nav } = world;
-    if (
-      this.abilityCooldown > 0 ||
-      this.type.id === "heavy" ||
-      this.type.id === "marksman"
-    )
-      return;
-    const side = new THREE.Vector3(toPlayer.z, 0, -toPlayer.x).multiplyScalar(
-      this.strafeDirection,
-    );
-    const roomFor = (direction: THREE.Vector3) =>
-      nav.isClear(
-        this.position,
-        this.position.clone().addScaledVector(direction, 2.5),
-      );
-
-    // Only a real opening gets a move, so they are not constant.
-    const roll = Math.random();
-    if (
-      distance > 7 &&
-      this.gunSpec.range < 10 &&
-      roll < 0.45 &&
-      roomFor(toPlayer)
-    ) {
-      this.slideTime = SLIDE_SECONDS;
-      this.burstDirection.copy(toPlayer);
-    } else if (this.flash > 0.2 && roll < 0.6 && roomFor(side)) {
-      this.rollTime = ROLL_SECONDS;
-      this.burstDirection.copy(side);
-    } else if (distance < 18 && roll < 0.75) {
-      this.airVelocity = 5;
-    }
-    this.abilityCooldown = 1.6 + Math.random() * 2.5;
-  }
-
-  private burstMove(
-    dt: number,
-    world: BotWorld,
-  ): { motion: Motion; progress: number } {
-    const rolling = this.rollTime > 0;
-    const duration = rolling ? ROLL_SECONDS : SLIDE_SECONDS;
-    const left = (rolling ? this.rollTime : this.slideTime) - dt;
-    if (rolling) this.rollTime = Math.max(0, left);
-    else this.slideTime = Math.max(0, left);
-    const progress = 1 - Math.max(0, left) / duration;
-    const speed = rolling ? 5.5 : 8.5 * (1 - progress * 0.6);
-    this.crouching = false;
-    this.step(
-      this.burstDirection.x * speed * dt,
-      this.burstDirection.z * speed * dt,
-      world.nav,
-    );
-    return { motion: rolling ? "roll" : "slide", progress };
   }
 
   private fallDead(dt: number, world: BotWorld) {

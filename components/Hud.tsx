@@ -7,6 +7,7 @@ import { COMBO_SECONDS } from "@/game/director";
 import { formatNumber } from "@/game/format";
 import Crosshair, { type CrosshairStyle } from "./Crosshair";
 import Scope from "./Scope";
+import SniperHud from "./SniperHud";
 
 /** A plate carrier's armour insert: clipped top corners and a ridge. */
 function PlateIcon({ on }: { on: boolean }) {
@@ -115,6 +116,17 @@ export default function Hud({
   const progress = Math.min(1, hud.score / stars[2]);
   const bars = Math.ceil(hud.health / 5);
 
+  if (hud.sniper) {
+    return (
+      <SniperHud
+        hud={hud}
+        sniper={hud.sniper}
+        showFps={showFps}
+        bindings={bindings}
+      />
+    );
+  }
+
   return (
     <div className="hud">
       {hud.health > 0 && hud.health <= LOW_HEALTH && (
@@ -139,9 +151,7 @@ export default function Hud({
 
       {showFps && hud.fps > 0 && <div className="fps">{hud.fps} FPS</div>}
 
-      {hud.ads && WEAPONS[hud.weapon].scope && (
-        <Scope />
-      )}
+      {hud.ads && WEAPONS[hud.weapon].scope && <Scope />}
 
       {!hud.ads && (
         <Crosshair
@@ -174,7 +184,9 @@ export default function Hud({
       {hud.blast && hud.blast.id > 0 && (
         <p key={`b${hud.blast.id}`} className="blast">
           GRENADE
-          {hud.blast.armour > 0 && <b className="armour">−{hud.blast.armour}</b>}
+          {hud.blast.armour > 0 && (
+            <b className="armour">−{hud.blast.armour}</b>
+          )}
           {hud.blast.health > 0 && <b>−{hud.blast.health}</b>}
         </p>
       )}

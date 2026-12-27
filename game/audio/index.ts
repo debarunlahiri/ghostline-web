@@ -18,6 +18,11 @@ export class Sound {
   private music = 0.6;
   private readonly finale = new Finale();
   private readonly fight = new FightSong();
+  /** Set by a sniper round, since it changes with the air temperature. */
+  speedOfSound = 343;
+  private wailing: AudioBufferSourceNode | undefined;
+  /** A siren was cut off by a pause and is owed on resuming. */
+  private sirenHeld = false;
 
   /** Must be called from a user gesture. */
   unlock() {
@@ -61,6 +66,9 @@ export class Sound {
   }
 
   stopMusic() {
+    this.wailing?.stop();
+    this.wailing = undefined;
+    this.sirenHeld = false;
     this.fight.stop();
     this.finale.stop();
   }
@@ -71,6 +79,7 @@ export class Sound {
   }
 
   holdFinale(paused: boolean) {
+    this.holdSiren(paused);
     this.finale.hold(paused);
     this.fight.hold(paused);
   }
@@ -176,6 +185,96 @@ export class Sound {
     });
   }
 
+  /** The sniper rifle. `loudness` is 1 for a full power round. */
+  suppressed(loudness: number) {
+    this.play("suppressed", {
+      gain: Math.min(0.9, 0.35 + loudness * 0.45),
+      wet: 0.3,
+      vary: 0.03,
+    });
+  }
+
+  /** A rifle being brought up. */
+  draw() {
+    this.play("magIn", { gain: 0.4, rate: 0.8 });
+  }
+
+  bolt() {
+    this.play("rack", { gain: 0.55, rate: 0.85 });
+  }
+
+  /** A hit, heard after the time the sound takes to travel back. */
+  strike(kind: "flesh" | "masonry" | "plate", distance: number) {
+    this.play(kind, {
+      gain: Math.max(0.12, 0.8 - distance / 450),
+      wet: Math.min(0.7, 0.15 + distance / 350),
+      lowpass: Math.max(900, 7000 - distance * 18),
+      delay: distance / this.speedOfSound,
+      vary: 0.08,
+    });
+  }
+
+  /** The rifle's report coming back off the buildings. */
+  echo(loudness: number) {
+    for (const [delay, gain] of [
+      [0.45, 0.16],
+      [0.95, 0.08],
+      [1.6, 0.04],
+    ])
+      this.play("suppressed", {
+        gain: gain * loudness,
+        wet: 0.9,
+        lowpass: 900,
+        rate: 0.8,
+        delay,
+        vary: 0.05,
+      });
+  }
+
+  /** A distant goon's rifle: its report arrives well after its bullet. */
+  distantShot(distance: number) {
+    this.play("rifle", {
+      gain: Math.max(0.12, 0.6 - distance / 500),
+      wet: Math.min(0.75, 0.25 + distance / 300),
+      lowpass: Math.max(700, 6000 - distance * 22),
+      delay: distance / this.speedOfSound,
+      vary: 0.08,
+    });
+  }
+
+  /** A round going by close. */
+  crack() {
+    this.play("crack", { gain: 0.45, wet: 0.2, vary: 0.15 });
+  }
+
+  siren() {
+    const source = this.play("siren", { gain: 0.32, wet: 0.35 });
+    this.wailing = source;
+    // Once it has died away there is nothing left to hold.
+    source?.addEventListener("ended", () => {
+      if (this.wailing === source) this.wailing = undefined;
+    });
+  }
+
+  private holdSiren(paused: boolean) {
+    if (paused && this.wailing) {
+      this.wailing.stop();
+      this.wailing = undefined;
+      this.sirenHeld = true;
+    } else if (!paused && this.sirenHeld) {
+      this.sirenHeld = false;
+      this.siren();
+    }
+  }
+
+  heartbeat() {
+    this.play("heart", { gain: 0.6 });
+  }
+
+  breath(holding: boolean) {
+    this.play(holding ? "inhale" : "exhale", { gain: 0.5, vary: 0.05 });
+  }
+
   /** Cloth and air: climbing, vaulting, swinging. */
   whoosh() {
     this.play("slide", { gain: 0.25, rate: 2.1, vary: 0.1 });
@@ -232,5 +331,6 @@ export class Sound {
       level.connect(send).connect(this.reverb);
     }
     source.start(this.context.currentTime + delay);
+    return source;
   }
 }

@@ -12,6 +12,7 @@ import {
 import { loadBindings } from "@/game/controls";
 import { Game } from "@/game/Game";
 import { NO_CHEATS, type Cheats } from "@/game/session/state";
+import { loadSetup } from "@/game/sniper/loadout";
 import DevTools from "./DevTools";
 import Hud from "./Hud";
 import { MainMenu, PauseScreen, Results } from "./Menus";
@@ -24,9 +25,11 @@ const SETTINGS_KEY = "ghostline.settings";
 // One-minute timed rounds and the district keep their original keys so earlier
 // best scores survive.
 const bestKey = ({ mode, map, difficulty, duration }: Settings) =>
-  mode === "freeroam"
-    ? `ghostline.best.${difficulty}.freeroam${map === "district" ? "" : `.${map}`}`
-    : `ghostline.best.${difficulty}${duration === 60 ? "" : `.${duration}`}`;
+  mode === "sniper"
+    ? `ghostline.best.${difficulty}.sniper`
+    : mode === "freeroam"
+      ? `ghostline.best.${difficulty}.freeroam${map === "district" ? "" : `.${map}`}`
+      : `ghostline.best.${difficulty}${duration === 60 ? "" : `.${duration}`}`;
 
 function read(key: string): string | null {
   try {
@@ -78,7 +81,11 @@ export default function GhostlineGame() {
     } catch {
       // Ignore a corrupt entry.
     }
-    saved = { ...saved, bindings: loadBindings(saved.bindings) };
+    saved = {
+      ...saved,
+      bindings: loadBindings(saved.bindings),
+      sniper: loadSetup(saved.sniper),
+    };
     setSettings(saved);
     game.current.updateSettings(saved);
     setBest(Number(read(bestKey(saved))) || 0);
@@ -121,7 +128,11 @@ export default function GhostlineGame() {
   // The secret key: Ctrl + Shift + L, or Cmd + Shift + L on a Mac.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.code !== "KeyL" || !(event.ctrlKey || event.metaKey) || !event.shiftKey)
+      if (
+        event.code !== "KeyL" ||
+        !(event.ctrlKey || event.metaKey) ||
+        !event.shiftKey
+      )
         return;
       event.preventDefault();
       if (event.repeat) return;
@@ -158,7 +169,8 @@ export default function GhostlineGame() {
   return (
     <main className={touch ? "app on-touch" : "app"}>
       <div ref={stage} className="stage" />
-      {inRound && <Hud
+      {inRound && (
+        <Hud
           hud={hud}
           crosshair={{
             colour: settings.crosshair,
@@ -167,7 +179,8 @@ export default function GhostlineGame() {
           }}
           showFps={settings.showFps}
           bindings={settings.bindings}
-        />}
+        />
+      )}
       {touch && inRound && !hud.paused && game.current && (
         <TouchControls game={game.current} hud={hud} />
       )}

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { loadoutFor, WEAPONS, type WeaponId } from "../arsenal";
 import type { Shot } from "../ballistics";
-import { DRAW_SECONDS, MAX_SHELLS } from "./constants";
+import { DRAW_SECONDS, MAX_SHELLS, magSize } from "./constants";
 import { GameScoring } from "./scoring";
 import { ARMOUR } from "../config";
 
@@ -36,7 +36,7 @@ export abstract class GameGunplay extends GameScoring {
     this.cancelAim();
     this.equip("minigun");
     this.juggernaut = true;
-    this.magazines.minigun = WEAPONS.minigun.mag;
+    this.magazines.minigun = magSize("minigun", this.director.rules.sector);
     this.reloadTime = 0;
     this.slamWait = 0;
     this.health = this.hud.health = 100;
@@ -87,11 +87,12 @@ export abstract class GameGunplay extends GameScoring {
 
   protected updateWeapon(dt: number) {
     const spec = WEAPONS[this.equipped];
+    const mag = magSize(spec.id, this.director.rules.sector);
     this.fireCooldown -= dt;
     this.drawTime = Math.max(0, this.drawTime - dt);
     this.triggerBuffer -= dt;
     this.sinceShot += dt;
-    this.bloom = THREE.MathUtils.damp(this.bloom, 0, 9, dt);
+    this.bloom = THREE.MathUtils.damp(this.bloom, 0, 13, dt);
     this.punch = THREE.MathUtils.damp(this.punch, 0, 14, dt);
     if (this.sinceShot > Math.max(0.35, spec.interval * 1.5))
       this.burstShots = 0;
@@ -135,14 +136,14 @@ export abstract class GameGunplay extends GameScoring {
       this.reloadTime -= dt;
       if (this.reloadTime <= 0) {
         this.reloadTime = 0;
-        const room = spec.mag - this.magazines[spec.id];
+        const room = mag - this.magazines[spec.id];
         let rounds = spec.perShell ? Math.min(1, room) : room;
         if (this.settings.mode === "freeroam") {
           rounds = Math.min(rounds, this.reserves[spec.id]);
           this.reserves[spec.id] -= rounds;
         }
         this.magazines[spec.id] += rounds;
-        if (spec.perShell && this.magazines[spec.id] < spec.mag) this.reload();
+        if (spec.perShell && this.magazines[spec.id] < mag) this.reload();
       }
     } else if (
       wantsShot &&
@@ -171,7 +172,7 @@ export abstract class GameGunplay extends GameScoring {
     this.hud.reloading = this.reloadTime > 0;
     this.hud.weapon = spec.id;
     this.hud.ammo = this.magazines[spec.id];
-    this.hud.mag = spec.mag;
+    this.hud.mag = mag;
     this.hud.reserve =
       this.settings.mode === "freeroam" ? this.reserves[spec.id] : -1;
     this.hud.spread = 4 + (this.spread() + spec.pelletSpread) * 700;
@@ -189,7 +190,7 @@ export abstract class GameGunplay extends GameScoring {
     this.weapon.spin(dt, this.spin);
     this.weapon.ammo(
       this.magazines[spec.id],
-      spec.mag,
+      mag,
       this.reloadTime > 0 && !spec.perShell,
     );
     this.weapon.update(
@@ -209,7 +210,8 @@ export abstract class GameGunplay extends GameScoring {
   /** The point this far into the world that lines up with the drawn muzzle. */
   private muzzleInWorld(depth: number) {
     const { x, y } = this.weapon.muzzleOnScreen();
-    const half = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * depth;
+    const half =
+      Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * depth;
     return new THREE.Vector3(x * half * this.camera.aspect, y * half, -depth)
       .applyQuaternion(this.camera.quaternion)
       .add(this.camera.position);
@@ -255,7 +257,8 @@ export abstract class GameGunplay extends GameScoring {
 
   protected reload() {
     const spec = WEAPONS[this.equipped];
-    if (this.reloadTime > 0 || this.magazines[spec.id] === spec.mag) return;
+    const mag = magSize(spec.id, this.director.rules.sector);
+    if (this.reloadTime > 0 || this.magazines[spec.id] === mag) return;
     if (this.settings.mode === "freeroam" && this.reserves[spec.id] === 0)
       return;
     this.plateTime = 0;
@@ -305,13 +308,7 @@ export abstract class GameGunplay extends GameScoring {
         .clone()
         .add(wander(spec.pelletSpread))
         .normalize();
-      this.ballistics.fire(
-        origin,
-        direction,
-        muzzle,
-        shot,
-        this.level.solids,
-      );
+      this.ballistics.fire(origin, direction, muzzle, shot, this.level.solids);
     }
 
     // Brass leaves to the right and keeps the player's momentum.

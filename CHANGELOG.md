@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Warzone mode: a town of goons and civilians, watched from a rooftop.
+- An assault rifle beside the sniper rifle, with recoil, barrel heat and scatter.
+- A sniper rifle with parts to choose and an assault rifle muzzle, in their own window.
+- Ballistics with drag, wind, spin, weather and penetration, and no random spread.
+- A variable scope with mil marks, breath control and zeroing.
+- Goons who radio, raise the alarm and raid; civilians who run and hide.
+
+### Changed
+
+- Sector 10 plays all its songs in a random order, without repeating one, instead of a single song.
+- Sustained fire spreads the rifle, SMG, sidearm and minigun less, and they recover faster.
+- Muzzle flashes are brighter, with a soft glow that shows even with the Glow setting off.
+- Magazines and spare ammo grow with each sector, and each sector starts with them full.
+- From sector 6, enemies stay out and fight: they weave, dodge your fire and only duck briefly into cover close by.
+
 ## 0.2.1 (26 December 2026)
 
 ### Added

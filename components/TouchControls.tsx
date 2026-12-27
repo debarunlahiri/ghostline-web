@@ -125,10 +125,7 @@ export default function TouchControls({
   };
 
   return (
-    <div
-      className="touch"
-      onContextMenu={(event) => event.preventDefault()}
-    >
+    <div className="touch" onContextMenu={(event) => event.preventDefault()}>
       <div
         className="touch-look"
         onPointerDown={lookStart}
@@ -160,32 +157,53 @@ export default function TouchControls({
         </div>
       )}
 
-      <button type="button" className="touch-pause" onClick={() => game.pause()}>
+      <button
+        type="button"
+        className="touch-pause"
+        onClick={() => game.pause()}
+      >
         ❚❚
       </button>
 
-      <div className="touch-pad">
-        {button("fire", "FIRE")}
-        {button("aim", "AIM", { on: hud.ads })}
-        {button("jump", "JUMP")}
-        {button("crouch", "CROUCH")}
-        {button("reload", "RELOAD")}
-        {button("grenade", "NADE", { count: hud.grenades })}
-        {button("melee", "MELEE")}
-        {button("prone", "PRONE")}
-        {button("plate", "PLATE", { count: hud.plates })}
-        {hud.juggernaut ? (
-          button("launcher", "LAUNCH", { count: hud.shells })
-        ) : (
-          <button
-            type="button"
-            className="touch-button touch-swap"
-            onPointerDown={() => game.cycleWeapon(1)}
-          >
-            SWAP
-          </button>
-        )}
-      </div>
+      {hud.sniper ? (
+        <div className="touch-pad">
+          {button("fire", "FIRE")}
+          {button("aim", "SCOPE", { on: hud.ads })}
+          {button("sprint", "BREATH")}
+          {button("jump", "JUMP")}
+          {button("crouch", "CROUCH")}
+          {button("prone", "PRONE")}
+          {button("reload", "RELOAD")}
+          {button("lastWeapon", "SWAP")}
+          {button("zoomIn", "ZOOM+")}
+          {button("zoomOut", "ZOOM−")}
+          {button("zeroUp", "ZERO+")}
+          {button("zeroDown", "ZERO−")}
+        </div>
+      ) : (
+        <div className="touch-pad">
+          {button("fire", "FIRE")}
+          {button("aim", "AIM", { on: hud.ads })}
+          {button("jump", "JUMP")}
+          {button("crouch", "CROUCH")}
+          {button("reload", "RELOAD")}
+          {button("grenade", "NADE", { count: hud.grenades })}
+          {button("melee", "MELEE")}
+          {button("prone", "PRONE")}
+          {button("plate", "PLATE", { count: hud.plates })}
+          {hud.juggernaut ? (
+            button("launcher", "LAUNCH", { count: hud.shells })
+          ) : (
+            <button
+              type="button"
+              className="touch-button touch-swap"
+              onPointerDown={() => game.cycleWeapon(1)}
+            >
+              SWAP
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

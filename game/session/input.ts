@@ -117,7 +117,7 @@ export abstract class GameInput extends GameEnemies {
 
   /** Steps through the weapons carried: 1 is the next, -1 the one before. */
   cycleWeapon(step: number) {
-    if (!this.inRound() || this.hud.paused) return;
+    if (!this.inRound() || this.hud.paused || this.mission) return;
     const owned = loadoutFor(this.director.rules.sector);
     const index =
       (owned.indexOf(this.equipped) + step + owned.length) % owned.length;
@@ -180,11 +180,7 @@ export abstract class GameInput extends GameEnemies {
       { signal },
     );
     // Switching away can swallow the key going up, leaving it stuck down.
-    window.addEventListener(
-      "blur",
-      () => this.releaseAll(),
-      { signal },
-    );
+    window.addEventListener("blur", () => this.releaseAll(), { signal });
 
     window.addEventListener(
       "mousemove",
@@ -228,10 +224,13 @@ export abstract class GameInput extends GameEnemies {
         if (
           !locked() ||
           event.deltaY === 0 ||
-          event.timeStamp - this.lastWheel < 180
+          event.timeStamp - this.lastWheel < (this.mission ? 60 : 180)
         )
           return;
         this.lastWheel = event.timeStamp;
+        // With one rifle, the wheel turns the scope's zoom ring.
+        if (this.mission)
+          return this.mission.changeZoom(event.deltaY > 0 ? -1 : 1);
         this.cycleWeapon(event.deltaY > 0 ? 1 : -1);
       },
       { signal, passive: true },
@@ -258,6 +257,7 @@ export abstract class GameInput extends GameEnemies {
 
   private act(action: Action) {
     this.keys.add(action);
+    if (this.mission) return this.sniperAct(action);
     if (action === "jump") this.player.queueJump();
     if (action === "crouch") this.player.pressCrouch();
     // No going to ground in the suit.
@@ -284,6 +284,31 @@ export abstract class GameInput extends GameEnemies {
       const slot = LOADOUT[Number(action.slice("weapon".length)) - 1];
       if (slot) this.equip(slot);
     }
+  }
+
+  /** The few things a sniper's controls do. */
+  private sniperAct(action: Action) {
+    const mission = this.mission!;
+    if (action === "jump") this.player.queueJump();
+    if (action === "crouch") this.player.pressCrouch();
+    if (action === "prone") this.player.pressProne();
+    // Behind the scope the sprint key holds the breath, and must not stand you up.
+    if (action === "sprint" && !this.aiming) this.player.pressSprint();
+    if (action === "aim") this.aiming = true;
+    if (action === "fire") {
+      this.firing = true;
+      mission.trigger();
+    }
+    if (action === "weapon1") mission.switchTo("sniper");
+    if (action === "weapon2") mission.switchTo("ar");
+    if (action === "lastWeapon") mission.switchTo();
+    if (action === "reload") mission.reload();
+    if (action === "zoomIn") mission.changeZoom(1);
+    if (action === "zoomOut") mission.changeZoom(-1);
+    if (action === "zeroUp") mission.changeZero(1);
+    if (action === "zeroDown") mission.changeZero(-1);
+    if (action === "focusFar") mission.changeFocus(1);
+    if (action === "focusNear") mission.changeFocus(-1);
   }
 
   protected release(code: string) {

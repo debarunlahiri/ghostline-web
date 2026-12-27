@@ -27,7 +27,9 @@ export abstract class GameDisplay extends GameState {
       { min, max }: { min: number; max: number },
       fallback: number,
     ) =>
-      Number.isFinite(value) ? THREE.MathUtils.clamp(value, min, max) : fallback;
+      Number.isFinite(value)
+        ? THREE.MathUtils.clamp(value, min, max)
+        : fallback;
     settings.fov = within(settings.fov, FOV_RANGE, DEFAULT_SETTINGS.fov);
     settings.brightness = within(
       settings.brightness,
@@ -161,25 +163,34 @@ export abstract class GameDisplay extends GameState {
     const moving =
       player.traversal !== null || player.wall !== 0 || !player.grounded;
     this.legsWait = moving ? LEGS_SETTLE : Math.max(0, this.legsWait - dt);
-    this.legs.root.visible = this.legsWait === 0 && !player.prone && player.pitch < LEGS_PITCH;
+    this.legs.root.visible =
+      this.legsWait === 0 && !player.prone && player.pitch < LEGS_PITCH;
   }
 
   protected render() {
     const spec = WEAPONS[this.equipped];
-    // Magnification magnifies every wobble, so the view is held steadier.
-    const motion = !this.hud.ads ? 1 : spec.scope ? 0.08 : 0.4;
+    const { mission } = this;
+    // Magnification magnifies every wobble, so the view is held steadier. The
+    // sniper's own sway replaces it altogether.
+    const motion = !this.hud.ads ? 1 : mission ? 0 : spec.scope ? 0.08 : 0.4;
     this.camera.position.copy(this.player.cameraPosition(motion));
     this.camera.rotation.set(
-      this.player.pitch + this.recoilPitch,
-      this.player.yaw + this.recoilYaw,
+      this.player.pitch + (mission ? mission.aimPitch : this.recoilPitch),
+      this.player.yaw + (mission ? mission.aimYaw : this.recoilYaw),
       (this.player.roll + this.punch) * motion,
     );
 
     const rush = this.player.sliding ? 10 : this.player.sprinting ? 6 : 0;
     const hip = this.settings.fov + rush;
-    const fov = this.fitFov(this.hud.ads ? spec.adsFov : hip);
+    const fov =
+      mission?.scoped && this.hud.ads
+        ? mission.fov(this.fitFov(this.settings.fov))
+        : this.fitFov(this.hud.ads ? spec.adsFov : hip);
     if (Math.abs(this.camera.fov - fov) > 0.05) {
-      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, fov, 0.25);
+      // The sniper's eye is at the lens or it is not, so that view does not ease.
+      this.camera.fov = mission
+        ? fov
+        : THREE.MathUtils.lerp(this.camera.fov, fov, 0.25);
       this.camera.updateProjectionMatrix();
     }
 

@@ -106,12 +106,20 @@ const geometries = {
   shin: capsule(0.066, SHIN - 0.09),
   knee: new THREE.BoxGeometry(0.1, 0.1, 0.06),
   foot: new THREE.BoxGeometry(0.13, 0.09, 0.27),
+  armband: new THREE.CylinderGeometry(0.074, 0.074, 0.09, 10),
+  skirt: new THREE.CylinderGeometry(0.15, 0.27, 0.56, 12),
+  cap: new THREE.CylinderGeometry(0.11, 0.16, 0.07, 12),
+  scarf: new THREE.CylinderGeometry(0.09, 0.13, 0.1, 10),
+  bag: new THREE.BoxGeometry(0.12, 0.26, 0.24),
+  beret: new THREE.CylinderGeometry(0.16, 0.13, 0.06, 12),
 };
 
 export interface RigMaterials {
   cloth: THREE.Material;
   armour: THREE.Material;
   trim: THREE.Material;
+  /** Bare face and hands; cloth covers them when unset. */
+  skin?: THREE.Material;
 }
 
 interface Limb {
@@ -137,8 +145,16 @@ export class Rig {
   private readonly armL: Limb;
   private readonly armR: Limb;
 
-  /** legsOnly builds just the lower body, for the player's own view. */
-  constructor(materials: RigMaterials, owner: unknown, legsOnly = false) {
+  /**
+   * legsOnly builds just the lower body, for the player's own view. A civilian
+   * wears no armour, pack or visor, and `armour` colours their hair.
+   */
+  constructor(
+    materials: RigMaterials,
+    owner: unknown,
+    legsOnly = false,
+    civilian = false,
+  ) {
     const part = (
       parent: THREE.Object3D,
       geometry: THREE.BufferGeometry,
@@ -158,7 +174,7 @@ export class Rig {
       }
       return mesh;
     };
-    const { cloth, armour, trim } = materials;
+    const { cloth, armour, trim, skin = cloth } = materials;
 
     // The tumble group pivots near the waist so a roll turns about the middle.
     this.tumble.position.y = 0.55;
@@ -181,7 +197,8 @@ export class Rig {
       lower.add(end);
       part(upper, geometries.thigh, cloth, "legs", 0, -THIGH / 2, 0);
       part(lower, geometries.shin, cloth, "legs", 0, -SHIN / 2, 0);
-      part(lower, geometries.knee, armour, "legs", 0, -0.03, 0.055);
+      if (!civilian)
+        part(lower, geometries.knee, armour, "legs", 0, -0.03, 0.055);
       part(end, geometries.foot, trim, "legs", 0, -ANKLE + 0.045, 0.055);
       return { upper, lower, end };
     };
@@ -206,10 +223,10 @@ export class Rig {
       upper.add(lower);
       lower.add(end);
       if (!legsOnly) {
-        part(upper, geometries.shoulder, armour, "body", 0, 0, 0);
+        part(upper, geometries.shoulder, civilian ? cloth : armour, "body");
         part(upper, geometries.upperArm, cloth, "body", 0, -UPPER_ARM / 2, 0);
         part(lower, geometries.forearm, cloth, "body", 0, -FOREARM / 2, 0);
-        part(end, geometries.hand, trim, "body", 0, -0.02, 0);
+        part(end, geometries.hand, materials.skin ?? trim, "body", 0, -0.02, 0);
       }
       return { upper, lower, end };
     };
@@ -223,12 +240,14 @@ export class Rig {
         1,
         0.75,
       );
-      part(this.chest, geometries.vest, armour, "body", 0, 0.07, 0.005);
-      part(this.chest, geometries.pack, trim, "body", 0, 0.07, -0.17);
-      part(this.chest, geometries.neck, cloth, "body", 0, 0.25, 0);
-      part(this.head, geometries.head, cloth, "head", 0, 0.07, 0);
+      if (!civilian) {
+        part(this.chest, geometries.vest, armour, "body", 0, 0.07, 0.005);
+        part(this.chest, geometries.pack, trim, "body", 0, 0.07, -0.17);
+        part(this.head, geometries.visor, trim, null, 0, 0.085, 0.125);
+      }
+      part(this.chest, geometries.neck, skin, "body", 0, 0.25, 0);
+      part(this.head, geometries.head, skin, "head", 0, 0.07, 0);
       part(this.head, geometries.helmet, armour, "head", 0, 0.09, 0);
-      part(this.head, geometries.visor, trim, null, 0, 0.085, 0.125);
       this.chest.add(this.gunMount);
     }
   }
@@ -282,6 +301,43 @@ export class Rig {
     plate(this.head, [0.3, 0.2, 0.08], [0, 0.04, 0.12], "head");
     plate(this.head, [0.34, 0.08, 0.32], [0, 0.2, 0], "head");
     light(this.head, [0.2, 0.035, 0.02], [0, 0.085, 0.17]);
+  }
+
+  /**
+   * Clothes and kit that set one person apart from the next at a distance.
+   * None of it can be shot.
+   */
+  dress(
+    item: "skirt" | "cap" | "scarf" | "bag" | "beret",
+    material: THREE.Material,
+  ) {
+    const mesh = new THREE.Mesh(geometries[item], material);
+    if (item === "skirt") {
+      mesh.position.y = -0.28;
+      this.hips.add(mesh);
+    } else if (item === "bag") {
+      mesh.position.set(0.26, -0.02, -0.04);
+      this.spine.add(mesh);
+    } else if (item === "scarf") {
+      mesh.position.set(0, 0.22, 0);
+      this.chest.add(mesh);
+    } else {
+      mesh.position.set(
+        0,
+        item === "cap" ? 0.2 : 0.21,
+        item === "cap" ? 0.05 : 0,
+      );
+      this.head.add(mesh);
+    }
+  }
+
+  /** A band round each upper arm, to tell one side from the other. */
+  armband(material: THREE.Material) {
+    for (const arm of [this.armL, this.armR]) {
+      const band = new THREE.Mesh(geometries.armband, material);
+      band.position.y = -0.1;
+      arm.upper.add(band);
+    }
   }
 
   apply(pose: Pose) {

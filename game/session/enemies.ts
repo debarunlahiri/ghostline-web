@@ -22,13 +22,13 @@ export abstract class GameEnemies extends GameCombat {
         this.hud.ads && WEAPONS[this.equipped].scope
           ? this.lookDirection()
           : null,
+      // Held a moment past the shot, to cover the gap between two.
+      firing: this.sinceShot < 0.35 ? this.lookDirection() : null,
       playerFeet: this.player.position,
       playerSpeed: this.player.speed,
       habits: this.habits,
       easyTarget:
-        this.player.crouching &&
-        !this.player.sliding &&
-        this.player.speed < 3,
+        this.player.crouching && !this.player.sliding && this.player.speed < 3,
       playerCrouched: this.player.crouching && !this.player.prone,
       rules: this.director.rules,
       solids: this.level.solids,
@@ -133,7 +133,10 @@ export abstract class GameEnemies extends GameCombat {
     this.sound.explosion(distance);
     shake(0.12);
     // Solid cover or height between you takes you out of it.
-    if (distance < SLAM_REACH && !firstBlock(bot.chest, this.player.eye, this.level.solids))
+    if (
+      distance < SLAM_REACH &&
+      !firstBlock(bot.chest, this.player.eye, this.level.solids)
+    )
       this.hurt(60 * (this.director.rules.damage / 7), centre);
   }
 

@@ -12,6 +12,8 @@ about React.
 app/page.tsx
   └─ components/GhostlineGame.tsx   owns a Game, holds settings and best scores
        ├─ Hud.tsx                   reads HudState (with Crosshair and Scope)
+       ├─ SniperHud, SniperScope    scope, reticle and sniper readouts
+       ├─ SniperSetup, RifleDialog  the rifle on the main menu
        ├─ TouchControls.tsx         on-screen controls on phones and tablets
        ├─ Menus.tsx + Controls.tsx  main menu, pause, results
        ├─ SettingsDialog, PatchNotes, ShareDialog
@@ -87,7 +89,7 @@ concern to the one before: `state`, `display`, `scoring`, `gunplay`, `combat`,
 
 | File | Contents |
 | --- | --- |
-| `game/level/` | `buildArena`, `buildDistrict` and `buildDockyard`; the two open maps share `open.ts` |
+| `game/level/` | `buildArena`, `buildDistrict`, `buildDockyard` and `buildWarzone`; the two open maps share `open.ts`, and `war-scenery.ts` dresses the war zone |
 | `game/merge.ts` | Merges meshes that share a material to cut draw calls |
 | `game/nav.ts` | `NavGrid`: walkable heights and A* routes |
 
@@ -104,7 +106,7 @@ and then cached.
 | --- | --- |
 | `game/player.ts` | First-person controller |
 | `game/parkour.ts` | `findLedge` and `findWall` |
-| `game/bots/` | `Bot` behaviour, `hasLineOfSight`, `Habits` learned about the player, and the cover and firing-post search in `tactics.ts` |
+| `game/bots/` | `Bot`, built up as `body`, `arms`, `moves`, `brain` and `index`; `hasLineOfSight`, `Habits` learned about the player, and the cover and firing-post search in `tactics.ts` |
 | `game/rig.ts` | Jointed humanoid with two-bone inverse kinematics |
 | `game/animator.ts` | Procedural poses, blended between movements |
 
@@ -120,6 +122,29 @@ and then cached.
 | `game/glow.ts`, `disco.ts`, `fireworks.ts` | The sector-clear sweep and the finale show |
 | `game/share-card.ts`, `card-art.ts` | The result card drawn in the browser |
 | `app/share/` | The page and picture behind a shared link |
+
+### Warzone
+
+`SniperMission` in `game/sniper/mission.ts` runs a round; `Game` holds one as
+`mission` while the mode is Warzone (`sniper` in code and saved data), and `HudState.sniper` carries its readouts.
+
+| File | Contents |
+| --- | --- |
+| `game/sniper/mission.ts` | The round: controls, each frame, the shooter's body and aim |
+| `game/sniper/mission-base.ts` | The round's state and setup, and `MissionContext` |
+| `game/sniper/mission-guns.ts` | Working and firing the two rifles |
+| `game/sniper/mission-report.ts` | Hits, scoring, the last shot and the HUD data |
+| `game/sniper/tuning.ts` | The round's fixed figures |
+| `game/sniper/physics.ts` | Atmosphere, drag, spin, integration and penetration; plain numbers with no three.js |
+| `game/sniper/ballistics.ts` | Bullets in flight against the level and people |
+| `game/sniper/handling.ts` | Breath, pulse, sway and recoil |
+| `game/sniper/loadout.ts` | Rifle parts and their figures |
+| `game/sniper/carbine.ts` | The assault rifle: heat, recoil and scatter |
+| `game/sniper/crowd.ts`, `actors.ts` | Goons and civilians: senses, alarm, behaviour |
+
+`buildWarzone` also marks what each solid is made of (`SUBSTANCE`), which decides
+whether a round goes through it, and lists where people start, hide and drive in
+from. Those spots must stay clear of solids when the town is changed.
 
 ## Enemy AI
 
@@ -192,8 +217,10 @@ the pointer is locked, and held keys are released when the window loses focus.
 | `ghostline.settings` | Settings as JSON |
 | `ghostline.best.<difficulty>` | Best 1 minute score |
 | `ghostline.best.<difficulty>.<seconds>` | Best score for other lengths |
-| `ghostline.best.<difficulty>.freeroam` | Best free roam score |
-| `ghostline.songs` | Sector 10 songs not yet played, and the last one |
+| `ghostline.best.<difficulty>.freeroam` | Best free roam score on the District |
+| `ghostline.best.<difficulty>.freeroam.dockyard` | Best free roam score on the Dockyard |
+| `ghostline.best.<difficulty>.sniper` | Best sniper score |
+| `ghostline.songs` | The sector 10 song heard last |
 
 Storage errors are ignored, so the game still works when storage is blocked.
 Saved settings from older versions are merged over the defaults.

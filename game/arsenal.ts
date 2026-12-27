@@ -1,12 +1,7 @@
 import type { HitZone } from "./config";
 
 export type WeaponId =
-  | "rifle"
-  | "smg"
-  | "shotgun"
-  | "sniper"
-  | "pistol"
-  | "minigun";
+  "rifle" | "smg" | "shotgun" | "sniper" | "pistol" | "minigun";
 
 export interface WeaponSpec {
   id: WeaponId;
@@ -68,8 +63,8 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     pelletSpread: 0,
     adsSpread: 0.6,
     moveSpread: 0.009,
-    bloom: 0.0042,
-    maxBloom: 0.028,
+    bloom: 0.0028,
+    maxBloom: 0.018,
     // Straight up first, then drifting right and back left.
     recoil: (shot) => [
       shot < 8 ? 0.007 + shot * 0.0008 : 0.0022,
@@ -94,8 +89,8 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     pelletSpread: 0,
     adsSpread: 0.75,
     moveSpread: 0.0025,
-    bloom: 0.0026,
-    maxBloom: 0.03,
+    bloom: 0.0017,
+    maxBloom: 0.019,
     recoil: (shot) => [
       shot < 10 ? 0.0048 : 0.0018,
       Math.sin(shot * 0.55) * 0.0032,
@@ -167,8 +162,8 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     pelletSpread: 0,
     adsSpread: 0.6,
     moveSpread: 0.0035,
-    bloom: 0.01,
-    maxBloom: 0.035,
+    bloom: 0.0065,
+    maxBloom: 0.022,
     recoil: () => [0.018, 0],
     adsFov: 60,
     mobility: 1.1,
@@ -189,8 +184,8 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     pelletSpread: 0,
     adsSpread: 0.65,
     moveSpread: 0.006,
-    bloom: 0.0008,
-    maxBloom: 0.018,
+    bloom: 0.0005,
+    maxBloom: 0.011,
     // A steady shove upward that wanders from side to side.
     recoil: (shot) => [
       shot < 12 ? 0.0032 : 0.0012,

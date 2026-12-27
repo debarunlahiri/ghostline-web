@@ -24,6 +24,21 @@ const PLATE_PATH = [
 /** When the plate seats, and is out of sight inside the vest. */
 const PLATE_SEATS = 0.76;
 
+function buildSuppressor() {
+  const tube = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.031, 0.031, 0.28, 20),
+    new THREE.MeshStandardMaterial({
+      color: 0x17181b,
+      metalness: 0.6,
+      roughness: 0.5,
+    }),
+  );
+  tube.rotation.x = Math.PI / 2;
+  tube.position.set(0, 0.022, -1.03);
+  tube.visible = false;
+  return tube;
+}
+
 /**
  * First-person weapons. They live in their own scene and camera and are drawn
  * over the world after a depth clear, so they never clip into walls.
@@ -35,6 +50,9 @@ export class Weapon {
   private readonly root = new THREE.Group();
   private readonly models: Record<WeaponId, Model>;
   private current: Model;
+  /** The tube on the sniper's muzzle, fitted only in sniper mode. */
+  private readonly can = buildSuppressor();
+  private suppressed = false;
   private readonly flash = buildFlash();
   private readonly smoke = buildSmoke();
   private flashSize = 1;
@@ -85,6 +103,7 @@ export class Weapon {
     }
     this.current = this.models.rifle;
     this.current.group.visible = true;
+    this.models.sniper.group.add(this.can);
 
     this.root.add(this.flash.group, this.flashLight, this.counter.mesh);
     this.scene.add(this.smoke.group);
@@ -126,6 +145,20 @@ export class Weapon {
       .project(this.camera);
   }
 
+  /** Fits or removes the sniper rifle's suppressor, which hides its flash. */
+  suppress(on: boolean) {
+    this.suppressed = this.can.visible = on;
+    this.fitCan();
+  }
+
+  /** Screws the tube onto whichever muzzle is in hand. */
+  private fitCan() {
+    if (!this.suppressed) return;
+    const { group, bore, muzzle } = this.current;
+    group.add(this.can);
+    this.can.position.set(0, bore, muzzle - 0.13);
+  }
+
   equip(id: WeaponId) {
     this.current.group.visible = false;
     this.current = this.models[id];
@@ -144,7 +177,7 @@ export class Weapon {
   fire() {
     this.kick = this.current.kick;
     this.cycleTime = this.current.actionTime + this.current.actionDelay;
-    this.flashTime = FLASH_SECONDS;
+    this.flashTime = this.suppressed ? 0 : FLASH_SECONDS;
     this.flashSize = this.current.flash * (0.85 + Math.random() * 0.35);
     this.flash.shape(this.current.tongue * (0.75 + Math.random() * 0.5));
     this.smoke.fired(this.current.flash);
@@ -440,8 +473,12 @@ export class Weapon {
     this.flashTime = Math.max(0, this.flashTime - dt);
     const heat = this.flashTime / FLASH_SECONDS;
     // Aiming puts the muzzle close under the sights, so keep it smaller there.
-    this.flash.light(heat, this.flashSize * (1 - this.adsAmount * 0.35));
-    this.flashLight.intensity = heat * 3.5 * this.flashSize;
+    this.flash.light(
+      heat,
+      this.flashSize * (1 - this.adsAmount * 0.35),
+      this.adsAmount,
+    );
+    this.flashLight.intensity = heat * 4.5 * this.flashSize;
     this.root.updateMatrixWorld();
     this.smoke.update(
       dt,

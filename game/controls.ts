@@ -38,6 +38,12 @@ export const DEFAULT_BINDINGS = {
   weapon6: "Digit6",
   lastWeapon: "KeyX",
   restart: "KeyY",
+  zoomIn: "Equal",
+  zoomOut: "Minus",
+  zeroUp: "ArrowUp",
+  zeroDown: "ArrowDown",
+  focusFar: "ArrowRight",
+  focusNear: "ArrowLeft",
 };
 
 export type Action = keyof typeof DEFAULT_BINDINGS;
@@ -91,6 +97,8 @@ export function loadBindings(saved: unknown): Bindings {
 
 const NAMES: Record<string, string> = {
   "": "—",
+  Equal: "=",
+  Minus: "−",
   Mouse0: "Left click",
   Mouse1: "Middle click",
   Mouse2: "Right click",
@@ -107,5 +115,4 @@ const NAMES: Record<string, string> = {
 
 /** What to print on a key cap. */
 export const keyName = (code: string) =>
-  NAMES[code] ??
-  code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "Num ");
+  NAMES[code] ?? code.replace(/^(Key|Digit)/, "").replace(/^Numpad/, "Num ");

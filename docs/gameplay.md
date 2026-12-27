@@ -30,6 +30,110 @@ The **District** has four quarters, each a staircase of roofs (1.2 m, 3.2 m and
 5.4 m) with gaps to leap, low walls to vault, a central tower and long walls for
 wall running.
 
+## Warzone
+
+You start on a rooftop at the south end of a shelled town. Kill every goon to
+win. The round also ends if you go down or run out of ammunition.
+
+| Action | Key |
+| --- | --- |
+| Sniper rifle, assault rifle | 1, 2 (or Last weapon to swap) |
+| Scope or red dot | Right click |
+| Zoom | Wheel, or = and − |
+| Hold breath | Shift, while scoped |
+| Zero range (100 to 400 m) | ↑ and ↓ |
+| Scope focus (automatic unless turned) | ← and → |
+
+### Getting down
+
+You can leave the rooftop. The stairs are at its back right corner, behind you
+when you start, and lead back up again. Down in the streets you are closer to your
+targets, and much easier to see.
+
+### The town
+
+Four cross streets run across it, marking off the districts. Ranges are
+approximate, measured from the south end of the roof.
+
+| From | District | Look for |
+| --- | --- | --- |
+| Under 100 m | Outskirts | Two lone houses |
+| 100 m | Market | Stalls on tan paving, houses with red trim |
+| 150 m | Homes | White houses with blue trim, in two matching rows |
+| 200 m | Depot | Containers in ranks on grey gravel |
+| 250 m | Goon HQ | The large building closing the road |
+
+The clock tower stands east of the homes, and the water tower west of the goons'
+headquarters. Watchtowers overlook the market, the depot and the headquarters.
+
+### Your rifle
+
+The main menu lists the nine parts fitted: scope, suppressor, ammunition,
+barrel, AR muzzle, support, stock, magazine and accessory. **Customize**, or any part, opens
+the rifle window, which describes each choice and shows zoom, muzzle speed and
+energy, drop and speed at 300 m, how far the shot is heard and magazine size.
+
+### Assault rifle
+
+A 5.56 rifle with a red dot, zeroed at 100 m: 30 rounds, 150 spare, 800 rounds a
+minute. It flies by the same ballistics as the sniper rifle, and adds:
+
+- **Recoil:** momentum above the shoulder lifts the muzzle (ω = J·h/I), and the
+  climb builds through a burst, to be pulled down by hand.
+- **Heat:** each round warms the barrel (Q = mcΔT). A hot barrel is longer,
+  scatters more and shoots a little high until it cools.
+- **Scatter:** normally distributed, plus the barrel still ringing from the last
+  round. The HUD shows the standard deviation of recent shots.
+- **Muzzle:** a suppressor (fitted by default) makes it heard about 48 m away
+  instead of 220 m and softens the kick, but the barrel heats faster.
+
+### Shooting
+
+These apply to the sniper rifle.
+
+- **Ballistics:** no bloom or random spread. Drag follows the G7 curve against
+  Mach number, integrated with fourth order Runge-Kutta, with wind, spin drift,
+  aerodynamic jump and the Coriolis force. Flags and smoke show the wind.
+- **Weather:** each round has its own temperature, pressure, humidity, altitude
+  and latitude, which change drag, muzzle speed and the speed of sound.
+- **Cover:** bullets go through wood and thin steel if they have the energy, and
+  skip off hard surfaces at shallow angles. Thick brick, concrete and sandbags
+  stop them.
+- **Damage:** it follows the energy left on arrival, so subsonic rounds may need
+  a head shot.
+- **Shot report:** after each impact the HUD shows range, flight time, speed,
+  Mach, energy, momentum, spin, drop and drift.
+- **Scope:** the reticle marks are true mils at every zoom. The ballistic
+  computer tells you what to hold.
+- **Breath:** breathing, tremor and pulse move the sights. Fire in the lull
+  after breathing out, or hold your breath, but not for too long. Lying prone is
+  steadiest; shoot through a slit in the parapet.
+- **Handling:** the scope takes a moment to shoulder, the muzzle trails a quick
+  swing, and the view shadows when your eye is off the lens.
+- **Sound:** it takes time to travel, so a far hit is seen before it is heard,
+  and enemy bullets arrive before their report.
+
+### Staying hidden
+
+The rifle is suppressed, but goons notice cracks, impacts, wounded friends and
+bodies. A goon who radios in can be stopped by killing him first. If they make
+you out, the siren sounds, backup drives in and they raid the roof. Civilians run
+and hide. Pausing silences the siren.
+
+### Scoring
+
+| For | Points |
+| --- | --- |
+| Goon killed | 100 |
+| Head shot | +50 |
+| Target had not noticed anything | +50 |
+| Beyond 150 m | + half the distance in metres |
+| Winning without hitting a civilian | +500 |
+| Winning without being spotted | +500 |
+| Civilian hit | −250 |
+
+Best scores are kept for each difficulty.
+
 ## Difficulty
 
 These are the base values. Sectors scale them (see [Sectors](#sectors)).
@@ -44,8 +148,8 @@ These are the base values. Sectors scale them (see [Sectors](#sectors)).
 
 ## Settings
 
-Mode, map, difficulty and session length are chosen on the main menu. Everything else
-is in the Settings dialog, which also opens from the pause screen. Its tabs are:
+Mode, map, difficulty, session length and the sniper rifle are chosen on the main
+menu. Everything else is in the Settings dialog, which also opens from the pause screen. Its tabs are:
 
 | Tab | Settings |
 | --- | --- |
@@ -165,6 +269,10 @@ the rear grip and the other on the top handle, and so is the juggernaut's.
 
 In free roam you carry 5 spare magazines per weapon (2 for the minigun).
 
+Magazines grow by a tenth of the figure above with each sector, so spare ammo
+grows with them, and each sector starts with both full. In sector 10 the rifle
+holds 57 rounds. Enemies' guns and Warzone are not affected.
+
 **Handling.** The gun moves with you: it bobs with your stride, rolls into a
 strafe, trails a jump or fall, shifts when you crouch and settles when still.
 Aiming steadies most of it. Movement also widens your spread, as below.
@@ -181,7 +289,8 @@ the round goes exactly where you aim, before drop.
 scoped, so it works best close up and standing still.
 
 **Accuracy.** The first round from a rested rifle, SMG, sidearm or minigun is
-much tighter than the ones after it. Aiming and crouching reduce both spread and
+tighter than the ones after it. Sustained fire widens the spread, which closes
+again quickly once you let up. Aiming and crouching reduce both spread and
 recoil.
 
 **Piercing.** A rifle round can pass through one enemy into the next, and a
@@ -259,8 +368,15 @@ What they do:
   leap on their routes.
 - Dodge-roll, slide in (short-range guns) and jump, from sector 1. Heavies and
   marksmen do none of these.
-- Fall back to cover for a few seconds when first badly hurt.
-- **Sprint to cover as soon as they are hit**, in every sector, and to reload.
+- Up to sector 5, fall back to cover for a few seconds when first badly hurt.
+- **From sector 6 they stay out and fight.** They no longer run for cover or
+  fall back: hit one or put a scope on it and it comes at you, and one that can
+  see you shoots it out where it is.
+- While you shoot their way they will not hold still: they jink from side to
+  side and, apart from heavies and marksmen, roll and hop. They weave as they
+  close in. A hurt or reloading one ducks behind cover close by, shoots from it
+  for a few seconds, then pushes on.
+- **Sprint to cover as soon as they are hit**, up to sector 5, and to reload.
   They prefer cover they can shoot over, then duck and pop up from it, and move
   on if you flank them. They do not shoot while running. The juggernaut boss
   stands its ground.
@@ -275,7 +391,8 @@ for 16 s, is removed and replaced nearby.
 ## Sectors
 
 Kill the quota to clear a sector. An 8 s break follows, then the next one starts.
-Clearing restores full health and spare ammo and gives 2 grenades.
+Clearing restores full health and spare ammo and gives 2 grenades. The next
+sector starts with full, larger magazines.
 
 | Sector | Kills needed | New | Headline |
 | --- | --- | --- | --- |
@@ -334,7 +451,8 @@ picture to your system's share menu.
 ### Songs
 
 Sector 10 has up to four songs, `public/sector10/1.mp3` to `4.mp3`. Each visit
-plays one of them once, shuffled, and none repeats until all have been heard. The
+plays them all, one after another in a random order, and none of them twice. The
+fight goes quiet if it outlasts them. The
 finale uses `public/finale.mp3`; if you replace it, set its tempo in
 `game/audio/finale.ts`. A missing song only means silence.
 

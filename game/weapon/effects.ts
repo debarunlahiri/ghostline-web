@@ -3,7 +3,7 @@ import { glowTexture } from "./textures";
 
 export const FLASH_SECONDS = 0.055;
 
-/** A hot core, a spiked star and two crossed tongues of flame. */
+/** A hot core, a spiked star, two crossed tongues of flame and a soft halo. */
 export function buildFlash() {
   const material = (color: number, map?: THREE.Texture) =>
     new THREE.MeshBasicMaterial({
@@ -22,6 +22,13 @@ export function buildFlash() {
   const core = material(0xffffff, glow);
   const spikes = material(0xffa23a);
   const flame = material(0xffc060, glow);
+  const haze = material(
+    0xffffff,
+    glowTexture("rgba(255, 190, 95, 1)", "rgba(255, 115, 25, 0.3)"),
+  );
+  // Past white, so that the Glow setting blooms them further.
+  core.color.multiplyScalar(1.8);
+  spikes.color.multiplyScalar(1.4);
 
   const group = new THREE.Group();
   const points = Array.from({ length: 14 }, (_, i) => {
@@ -38,6 +45,9 @@ export function buildFlash() {
   );
   const heart = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.13), core);
   heart.position.z = 0.004;
+  // The light spilling round the muzzle, drawn with or without the Glow setting.
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.34), haze);
+  halo.position.z = -0.004;
 
   const tongues = new THREE.Group();
   for (const roll of [0, Math.PI / 2]) {
@@ -48,7 +58,7 @@ export function buildFlash() {
     tongue.rotation.z = roll;
     tongues.add(tongue);
   }
-  group.add(star, heart, tongues);
+  group.add(halo, star, heart, tongues);
   group.visible = false;
 
   return {
@@ -59,13 +69,15 @@ export function buildFlash() {
       tongues.rotation.z = Math.random() * Math.PI;
       tongues.scale.set(1, 1, length);
     },
-    /** `heat` runs from 1 at the shot to 0. */
-    light(heat: number, size: number) {
+    /** `heat` runs from 1 at the shot to 0, `aim` from hip to sights. */
+    light(heat: number, size: number, aim: number) {
       group.visible = heat > 0;
       group.scale.setScalar(size * (1.25 - heat * 0.35));
       core.opacity = Math.sqrt(heat);
       spikes.opacity = heat;
       flame.opacity = Math.sqrt(heat) * 0.85;
+      // Faint down the sights, so it does not wash out the target.
+      haze.opacity = heat * 0.45 * (1 - aim * 0.7);
     },
   };
 }

@@ -24,6 +24,8 @@ export interface BotWorld {
   eye: THREE.Vector3;
   /** Where the player is looking through a sniper scope, or null. */
   scope: THREE.Vector3 | null;
+  /** Where the player is looking while shooting, or null when not. */
+  firing: THREE.Vector3 | null;
   playerFeet: THREE.Vector3;
   playerSpeed: number;
   /** What has been learned about how the player moves. */

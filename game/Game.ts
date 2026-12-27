@@ -1,9 +1,5 @@
 import * as THREE from "three";
-import {
-  DROP_BEAT,
-  FINALE_SECONDS,
-  INTRO_SECONDS,
-} from "./audio/finale";
+import { DROP_BEAT, FINALE_SECONDS, INTRO_SECONDS } from "./audio/finale";
 import { SUIT_SECTOR } from "./enemies";
 import { Habits } from "./bots/habits";
 import { LOADOUT, loadoutFor, WEAPONS } from "./arsenal";
@@ -32,9 +28,13 @@ import {
   buildArena,
   buildDistrict,
   buildDockyard,
+  buildWarzone,
   GATE_Z,
+  type WarzoneLevel,
 } from "./level";
 import { NavGrid } from "./nav";
+import { SniperMission } from "./sniper/mission";
+import { loadSetup } from "./sniper/loadout";
 import {
   SPRINT_OUT_SECONDS,
   fullMags,
@@ -51,15 +51,13 @@ const BUILDERS = {
   bay: buildArena,
   district: buildDistrict,
   dockyard: buildDockyard,
+  warzone: buildWarzone,
 };
 
 export class Game extends GameInput {
   private readonly observer: ResizeObserver;
 
-  constructor(
-    container: HTMLElement,
-    onHud: (hud: HudState) => void,
-  ) {
+  constructor(container: HTMLElement, onHud: (hud: HudState) => void) {
     super(container, onHud);
     this.loadLevel();
     this.player.reset(this.level.start);
@@ -83,6 +81,7 @@ export class Game extends GameInput {
     this.settings.bindings = loadBindings(this.settings.bindings);
     if (!(this.settings.quality in QUALITY)) this.settings.quality = "auto";
     if (!(this.settings.map in MAPS)) this.settings.map = "district";
+    this.settings.sniper = loadSetup(this.settings.sniper);
     this.applyGraphics();
     this.resize();
     // The menu shows the map that is about to be played.
@@ -99,14 +98,15 @@ export class Game extends GameInput {
     // The training bay waits in its corridor; free roam starts at once.
     this.hud.phase = this.settings.mode === "timed" ? "warmup" : "live";
     if (this.hud.phase === "live") this.quiet = OPENING_SECONDS;
-    if (this.hud.phase === "live" || sector > 1) {
+    if (this.mission) {
+      this.announce("WAR ZONE", "Take out the goons. Spare the civilians.");
+    } else if (this.hud.phase === "live" || sector > 1) {
       const { headline } = this.director.rules;
       this.announce(`SECTOR ${sector}`, headline);
     }
     if (this.director.rules.sector === SUIT_SECTOR) this.sound.playFight();
     this.hud.paused =
-      !this.touch &&
-      document.pointerLockElement !== this.renderer.domElement;
+      !this.touch && document.pointerLockElement !== this.renderer.domElement;
     this.emit();
     this.lock();
   }
@@ -127,6 +127,8 @@ export class Game extends GameInput {
 
   /** Dev tools: a fresh round that begins at the given sector. */
   jumpToSector(sector: number) {
+    // Sectors do not exist in sniper mode.
+    if (this.settings.mode === "sniper") return;
     this.start(Math.min(SUIT_SECTOR, Math.max(1, Math.floor(sector))));
     this.hud.dev = true;
     this.emit();
@@ -135,7 +137,7 @@ export class Game extends GameInput {
   /** Dev tools: ends the current sector as if its quota had been met. */
   clearSector() {
     if (this.hud.phase !== "warmup" && this.hud.phase !== "live") return;
-    if (this.director.breather > 0) return;
+    if (this.mission || this.director.breather > 0) return;
     this.hud.dev = true;
     this.hud.phase = "live";
     this.clearBots();
@@ -157,8 +159,9 @@ export class Game extends GameInput {
   refill() {
     if (this.hud.phase !== "warmup" && this.hud.phase !== "live") return;
     this.hud.dev = true;
+    this.mission?.refill();
     this.resupply();
-    this.magazines = fullMags();
+    this.magazines = fullMags(this.director.rules.sector);
     this.reloadTime = 0;
     this.armour = this.hud.armour = ARMOUR.max;
     this.hud.plates = ARMOUR.carry;
@@ -170,6 +173,7 @@ export class Game extends GameInput {
 
   quit() {
     this.resetRound();
+    this.endMission();
     this.hud.phase = "menu";
     this.hud.paused = false;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -185,6 +189,7 @@ export class Game extends GameInput {
     if (document.pointerLockElement === this.renderer.domElement)
       document.exitPointerLock();
     this.clearBots();
+    this.endMission();
     this.effects.clear();
     this.pickups.dispose();
     this.grenades.dispose();
@@ -220,7 +225,13 @@ export class Game extends GameInput {
   /** Swaps in the map for the chosen mode, building it the first time. */
   private loadLevel() {
     const { mode, map } = this.settings;
-    const key = mode === "timed" ? "bay" : map;
+    const key = mode === "timed" ? "bay" : mode === "sniper" ? "warzone" : map;
+    // Leaving sniper mode takes its crowd with it.
+    if (mode !== "sniper") this.endMission();
+    // Ranges here run to hundreds of metres.
+    this.camera.near = mode === "sniper" ? 0.2 : 0.05;
+    this.camera.far = mode === "sniper" ? 900 : 160;
+    this.camera.updateProjectionMatrix();
     let entry = this.levels[key];
     if (!entry) {
       const level = BUILDERS[key]();
@@ -240,7 +251,44 @@ export class Game extends GameInput {
     this.scene.fog = this.level.fog;
   }
 
+  private endMission() {
+    this.mission?.dispose();
+    this.mission = null;
+    this.weapon.suppress(false);
+  }
+
+  private beginMission() {
+    this.mission = new SniperMission({
+      scene: this.scene,
+      camera: this.camera,
+      level: this.level as WarzoneLevel,
+      nav: this.nav,
+      effects: this.effects,
+      sound: this.sound,
+      player: this.player,
+      weapon: this.weapon,
+      settings: this.settings,
+      setup: this.settings.sniper,
+      hud: () => this.hud,
+      announce: (title, detail) => this.announce(title, detail),
+      hurt: (damage, from) => this.hurt(damage, from),
+      heal: (amount) => this.heal(amount),
+      infiniteAmmo: () => this.cheats.infiniteAmmo,
+      equip: (id) => {
+        this.equipped = id;
+        this.weapon.equip(id);
+        this.weapon.suppress(
+          id === "sniper" || this.settings.sniper.carbine === "suppressor",
+        );
+      },
+    });
+    this.equipped = "sniper";
+    this.weapon.equip("sniper");
+    this.weapon.suppress(true);
+  }
+
   private resetRound(sector = 1) {
+    this.endMission();
     // Before the level changes, so the right lamps are put back.
     this.stopDance();
     this.sound.stopMusic();
@@ -252,7 +300,7 @@ export class Game extends GameInput {
     this.grenades.clear();
     this.director = new Director(this.settings.difficulty, sector);
     this.applyTheme();
-    this.reserves = fullReserves();
+    this.reserves = fullReserves(sector);
     this.meleeTime = 0;
     this.tossTime = 0;
     this.quiet = 0;
@@ -267,7 +315,7 @@ export class Game extends GameInput {
     this.reloadTime = 0;
     this.equipped = "rifle";
     this.previous = "pistol";
-    this.magazines = fullMags();
+    this.magazines = fullMags(sector);
     this.drawTime = 0;
     this.triggerBuffer = 0;
     this.spin = 0;
@@ -303,6 +351,7 @@ export class Game extends GameInput {
     if (this.director.rules.sector === SUIT_SECTOR) this.suitUp();
     // The training bay has targets waiting; in free roam they drop in.
     if (mode === "timed") this.fill();
+    if (mode === "sniper") this.beginMission();
   }
 
   private readonly tick = (time: number) => {
@@ -330,7 +379,7 @@ export class Game extends GameInput {
       dt,
       this.keys,
       this.level.solids,
-      WEAPONS[this.equipped].mobility *
+      (this.mission ? this.mission.mobility : WEAPONS[this.equipped].mobility) *
         (this.hud.ads && WEAPONS[this.equipped].scope ? 0.5 : 1),
       !this.juggernaut &&
         !this.firing &&
@@ -346,6 +395,8 @@ export class Game extends GameInput {
     if (step) this.sound.footstep();
     if (slid) this.sound.slide();
     if (landing > 0) this.sound.land(landing);
+
+    if (this.mission) return this.updateMission(this.mission, dt);
 
     if (this.hud.phase === "warmup" && this.player.position.z < GATE_Z) {
       this.hud.phase = "live";
@@ -403,6 +454,20 @@ export class Game extends GameInput {
     }
   }
 
+  private updateMission(mission: SniperMission, dt: number) {
+    const ended = mission.update(dt, this.keys, this.aiming, this.firing);
+    this.effects.update(dt, this.level.solids);
+    this.updateLegs(dt);
+    this.hud.elapsed += dt;
+    if (ended === "won") this.hud.won = true;
+    if (ended || this.hud.health === 0) return this.finish();
+    this.hudTimer += dt;
+    if (this.hudTimer >= 1 / 30) {
+      this.hudTimer = 0;
+      this.emit();
+    }
+  }
+
   private updateSector(dt: number) {
     if (this.hud.phase !== "live") return;
     if (this.director.update(dt)) {
@@ -421,6 +486,10 @@ export class Game extends GameInput {
         })
         .join("");
       this.announce(`SECTOR ${sector}`, headline + news);
+      // Each sector starts you full, with more than the last.
+      this.magazines = fullMags(sector);
+      this.reserves = fullReserves(sector);
+      this.reloadTime = 0;
       if (sector === SUIT_SECTOR) {
         this.suitUp();
         this.sound.playFight();
@@ -509,6 +578,8 @@ export class Game extends GameInput {
 
   private finish() {
     this.hud.phase = "over";
+    // The view comes back out of the scope behind the results.
+    if (this.mission) this.hud.ads = false;
     this.sound.stopMusic();
     this.disco.hide();
     this.cancelThrow();

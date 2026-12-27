@@ -2,13 +2,9 @@ import * as THREE from "three";
 import { damageAt, PIERCE_KEPT, LOADOUT, WEAPONS } from "../arsenal";
 import type { Shot } from "../ballistics";
 import { Bot } from "../bots";
-import {
-  ARMOUR,
-  HEALTH_PER_KILL,
-  type HitZone,
-} from "../config";
+import { ARMOUR, HEALTH_PER_KILL, type HitZone } from "../config";
 import type { GunAmmo, PickupKind } from "../director";
-import { fullReserves, MAX_GRENADES, MAX_SHELLS } from "./constants";
+import { fullReserves, magSize, MAX_GRENADES, MAX_SHELLS } from "./constants";
 import { GameDisplay } from "./display";
 import { formatNumber } from "../format";
 import { SUIT_SECTOR } from "../enemies";
@@ -143,7 +139,8 @@ export abstract class GameScoring extends GameDisplay {
   protected collect(kind: PickupKind["kind"], load?: GunAmmo) {
     if (load) {
       const id = ammoFor(load);
-      const room = fullReserves()[id] - this.reserves[id];
+      const room =
+        fullReserves(this.director.rules.sector)[id] - this.reserves[id];
       if (this.settings.mode !== "freeroam" || room <= 0) return false;
       const rounds = Math.min(room, load.rounds);
       this.reserves[id] += rounds;
@@ -172,7 +169,8 @@ export abstract class GameScoring extends GameDisplay {
       this.hud.grenades = Math.min(MAX_GRENADES, this.hud.grenades + 1);
       this.hud.shells = Math.min(MAX_SHELLS, this.hud.shells + 1);
     } else {
-      const full = fullReserves();
+      const { sector } = this.director.rules;
+      const full = fullReserves(sector);
       if (
         this.settings.mode !== "freeroam" ||
         LOADOUT.every((id) => this.reserves[id] >= full[id])
@@ -181,7 +179,7 @@ export abstract class GameScoring extends GameDisplay {
       for (const id of LOADOUT)
         this.reserves[id] = Math.min(
           full[id],
-          this.reserves[id] + Math.min(WEAPONS[id].mag, 50),
+          this.reserves[id] + Math.min(magSize(id, sector), 50),
         );
     }
     this.sound.pickup();
@@ -200,7 +198,7 @@ export abstract class GameScoring extends GameDisplay {
   protected resupply() {
     this.health = 100;
     this.hud.health = 100;
-    this.reserves = fullReserves();
+    this.reserves = fullReserves(this.director.rules.sector);
     this.hud.grenades = Math.min(MAX_GRENADES, this.hud.grenades + 2);
     this.hud.shells = Math.min(MAX_SHELLS, this.hud.shells + 2);
   }

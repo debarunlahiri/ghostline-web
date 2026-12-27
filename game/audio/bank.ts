@@ -241,6 +241,52 @@ export function buildBank(
     });
     tape.drive(2.4);
   });
+  // A rifle through a suppressor: a dull cough and the action.
+  add("suppressed", 0.7, 3, (tape) => {
+    tape.thump({ from: 140, to: 45, decay: 0.05, gain: 0.9 });
+    tape.noise({ gain: 0.9, high: 250, low: 2200, decay: 0.045 });
+    tape.noise({
+      at: 0.02,
+      gain: 0.25,
+      high: 700,
+      low: 4000,
+      decay: 0.12,
+      attack: 0.02,
+    });
+    tape.clack(0.04, 0.12, 2300);
+    tape.drive(1.4);
+  });
+  add("crack", 0.25, 3, (tape) => {
+    tape.noise({ gain: 1.4, high: 2500, low: 12000, decay: 0.006 });
+    tape.noise({ at: 0.012, gain: 0.4, high: 500, low: 3000, decay: 0.03 });
+  });
+  // A bullet arriving, heard from far off: a wet slap, a smack or a clang.
+  add("flesh", 0.3, 3, (tape) => {
+    tape.thump({ from: 160, to: 55, decay: 0.045, gain: 1.2 });
+    tape.noise({ gain: 0.8, high: 150, low: 1300, decay: 0.03 });
+  });
+  add("masonry", 0.5, 3, (tape) => {
+    tape.noise({ gain: 1, high: 500, low: 4500, decay: 0.02 });
+    tape.noise({ at: 0.02, gain: 0.3, high: 800, low: 3500, decay: 0.09 });
+    tape.thump({ from: 220, to: 90, decay: 0.025, gain: 0.5 });
+  });
+  add("plate", 0.7, 3, (tape) => {
+    tape.noise({ gain: 0.7, high: 1500, low: 8000, decay: 0.008 });
+    tape.ring(0, [620, 1470, 2380], 0.09, 0.35);
+  });
+  add("heart", 0.45, 1, (tape) => {
+    tape.thump({ from: 75, to: 38, decay: 0.045, gain: 1.2 });
+    tape.thump({ at: 0.17, from: 68, to: 34, decay: 0.04, gain: 0.8 });
+  });
+  add("inhale", 0.8, 2, (tape) => {
+    tape.noise({ gain: 0.45, high: 500, low: 2200, decay: 0.14, attack: 0.3 });
+  });
+  add("exhale", 0.9, 2, (tape) => {
+    tape.noise({ gain: 0.45, high: 250, low: 1400, decay: 0.2, attack: 0.08 });
+  });
+  add("siren", 6, 1, (tape) => {
+    tape.wail(320, 780, 3, 6, 0.55);
+  });
   // Low air horn for the start and end of a round
   add("horn", 0.9, 1, (tape) => {
     for (const [frequency, level] of [

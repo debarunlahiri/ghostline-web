@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Bounds } from "../nav";
 import type { Theme } from "../themes";
+import type { Substance } from "../sniper/physics";
 
 export interface Level {
   /** Everything visible, so levels can be swapped. */
@@ -23,6 +24,9 @@ export const PLAYER_START = new THREE.Vector3(0, 0, 28);
 
 /** Crossing this z (toward -z) leaves the start corridor and starts the clock. */
 export const GATE_Z = 18;
+
+/** What each solid is made of, for the ones a sniper round might go through. */
+export const SUBSTANCE = new WeakMap<THREE.Box3, Substance>();
 
 /** Solids that ring and throw more sparks when shot. */
 export const METAL = new WeakSet<THREE.Box3>();

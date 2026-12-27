@@ -1,57 +1,69 @@
 import { playSong, resumeSong, stopSong } from "./channel";
 
 /**
- * The songs for the sector 10 fight. Each visit plays one of them, once. They
- * are not part of the project: put files at public/sector10/1.mp3 to 4.mp3, or
- * the fight has no music.
+ * The songs for the sector 10 fight. A visit plays them all, one after another
+ * in a random order, and none of them twice. They are not part of the project:
+ * put files at public/sector10/1.mp3 to 4.mp3. A missing one is passed over.
  */
 const SONGS = [1, 2, 3, 4];
 /** Under the gunfire, not over it. */
 const LEVEL = 0.6;
-/** Where the songs still to be heard are remembered between visits. */
+/** Where the song heard last is remembered between visits. */
 const KEY = "ghostline.songs";
 
-/**
- * Deals the songs like a shuffled pack: every one is heard before any comes
- * round again, and a new pack never opens with the song just played.
- */
-function nextSong() {
-  let left: number[] = [];
+/** All the songs in a random order, not opening with the one heard last. */
+function shuffled() {
+  const order = [...SONGS];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
   let last = 0;
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
-    left = (saved.left ?? []).filter((song: number) => SONGS.includes(song));
-    last = saved.last ?? 0;
+    last = JSON.parse(localStorage.getItem(KEY) ?? "{}").last ?? 0;
   } catch {
-    // Blocked or unreadable storage just means a fresh pack.
+    // Blocked or unreadable storage just means any song may open.
   }
-  if (left.length === 0) left = [...SONGS];
-  const fresh = left.filter((song) => song !== last);
-  const choices = fresh.length > 0 ? fresh : left;
-  const song = choices[Math.floor(Math.random() * choices.length)];
+  if (order[0] === last) order.push(order.shift()!);
+  return order;
+}
+
+function remember(song: number) {
   try {
-    const rest = left.filter((other) => other !== song);
-    localStorage.setItem(KEY, JSON.stringify({ left: rest, last: song }));
+    localStorage.setItem(KEY, JSON.stringify({ last: song }));
   } catch {
-    // Then the next visit may repeat one.
+    // Then the next visit may open with the same one.
   }
-  return song;
 }
 
 export class FightSong {
   private song: HTMLAudioElement | null = null;
+  /** The songs this visit has still to play. */
+  private queue: number[] = [];
+  private volume = 0;
   private held = false;
 
   play(volume: number) {
     this.stop();
-    this.song = new Audio(`/sector10/${nextSong()}.mp3`);
-    this.setVolume(volume);
+    this.queue = shuffled();
+    // One element for the whole visit: phones only let a song start by itself
+    // on an element that has already played.
+    const song = new Audio();
+    const advance = () => {
+      if (this.song === song) this.next();
+    };
+    song.addEventListener("ended", advance);
+    // A file that is missing or will not play.
+    song.addEventListener("error", advance);
+    this.song = song;
     this.held = false;
-    playSong(this.song);
+    this.setVolume(volume);
+    this.next();
   }
 
   setVolume(volume: number) {
-    if (this.song) this.song.volume = Math.min(1, volume * LEVEL);
+    this.volume = Math.min(1, volume * LEVEL);
+    if (this.song) this.song.volume = this.volume;
   }
 
   /** Pauses with the game, and carries on with it. */
@@ -65,5 +77,18 @@ export class FightSong {
   stop() {
     stopSong(this.song);
     this.song = null;
+    this.queue = [];
+  }
+
+  /** Puts on the next song, or leaves it quiet once all have been played. */
+  private next() {
+    const number = this.queue.shift();
+    if (!this.song || number === undefined) return;
+    remember(number);
+    this.song.src = `/sector10/${number}.mp3`;
+    this.song.volume = this.volume;
+    playSong(this.song);
+    // A song can end just as the game is paused.
+    if (this.held) this.song.pause();
   }
 }

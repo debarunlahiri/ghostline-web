@@ -147,16 +147,13 @@ export class Effects {
   ) {
     const last = this.numbers.get(target);
     const fresh =
-      last && this.particles.some((p) => p.object === last.sprite && p.life > 0.45);
+      last &&
+      this.particles.some((p) => p.object === last.sprite && p.life > 0.45);
     const total = damage + (fresh ? last.total : 0);
     const headed = head || (fresh ? last.head : false);
     if (fresh) this.expire(last.sprite);
 
-    const sprite = numberSprite(
-      Math.round(total),
-      headed,
-      armoured,
-    );
+    const sprite = numberSprite(Math.round(total), headed, armoured);
     sprite.position.copy(target.position);
     sprite.position.y += 1.95;
     // Over the smoke and sparks, which are see-through too.
@@ -224,9 +221,14 @@ export class Effects {
     }
   }
 
-  puff(point: THREE.Vector3, velocity: THREE.Vector3, opacity: number) {
+  puff(
+    point: THREE.Vector3,
+    velocity: THREE.Vector3,
+    opacity: number,
+    color = 0x9a8a84,
+  ) {
     const material = new THREE.MeshBasicMaterial({
-      color: 0x9a8a84,
+      color,
       transparent: true,
       opacity,
       depthWrite: false,

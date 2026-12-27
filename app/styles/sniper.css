@@ -1,0 +1,414 @@
+/* ---------- Sniper mode ---------- */
+
+/* Soft focus and the calm of a held breath, both inside the eyepiece. */
+.focus-blur,
+.focus-calm {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 80vmin;
+  height: 80vmin;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+
+.focus-calm {
+  box-shadow: inset 0 0 14vmin 4vmin rgba(0, 0, 0, 0.55);
+}
+
+.sniper-card {
+  position: absolute;
+  padding: 10px 14px;
+  background: rgba(10, 13, 20, 0.62);
+  border-radius: 8px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  line-height: 1.7;
+}
+
+.sniper-card b {
+  font-size: 15px;
+}
+
+.sniper-card .bad {
+  color: #ff8b7e;
+}
+
+.sniper-mission {
+  left: 14px;
+  /* Below the FPS counter. */
+  top: 30px;
+}
+
+.sniper-wind {
+  right: 14px;
+  top: 70px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sniper-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin: -2px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 3px #000;
+}
+
+.sniper-weather {
+  left: 14px;
+  top: 155px;
+  font-size: 10px;
+  color: #aab2cc;
+}
+
+.sniper-shot {
+  left: 14px;
+  top: 40%;
+}
+
+/* Too much to read on a small screen. */
+@media (max-width: 800px), (max-height: 520px) {
+  .sniper-weather,
+  .sniper-shot {
+    display: none;
+  }
+}
+
+.sniper-scope-data {
+  right: 14px;
+  top: 40%;
+  text-align: right;
+}
+
+.sniper-scope-data .hold {
+  color: #ffd23f;
+}
+
+.sniper-body {
+  left: 14px;
+  bottom: 14px;
+  min-width: 190px;
+}
+
+.sniper-ammo {
+  right: 14px;
+  bottom: 14px;
+  text-align: right;
+}
+
+.sniper-breath {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.sniper-breath i {
+  display: block;
+  height: 100%;
+  background: #8fd3ff;
+  border-radius: inherit;
+}
+
+.sniper-breath.lungs {
+  height: 3px;
+  margin-bottom: 4px;
+}
+
+.sniper-breath.lungs i {
+  background: #aab2cc;
+}
+
+.sniper-breath.winded i {
+  background: #ff8b7e;
+}
+
+.sniper-alert {
+  position: absolute;
+  left: 50%;
+  top: 14px;
+  width: 190px;
+  translate: -50%;
+  text-align: center;
+  color: #aab2cc;
+  text-shadow: 0 0 4px #000;
+}
+
+.sniper-alert strong {
+  display: block;
+  font-size: 15px;
+  letter-spacing: 0.16em;
+}
+
+.sniper-alert div {
+  height: 4px;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.sniper-alert i {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
+.sniper-alert span {
+  color: #ff8b7e;
+  font-weight: 800;
+}
+
+.sniper-alert.suspicious {
+  color: #ffd23f;
+}
+
+.sniper-alert.searching {
+  color: #ff9a3c;
+}
+
+.sniper-alert.detected {
+  color: #ff4b3e;
+}
+
+/* ---------- Main menu ---------- */
+
+.menu-actions {
+  align-items: stretch;
+}
+
+/* The town behind is busy, so it is dimmed further for the cards. */
+.screen.sniper-menu {
+  gap: 14px;
+  background: rgba(10, 13, 24, 0.9);
+}
+
+.screen.sniper-menu h1 {
+  font-size: clamp(34px, 6vw, 52px);
+}
+
+/* Each question sits above its answers, all down one centre line. */
+.match .row {
+  flex-direction: column;
+  gap: 6px;
+}
+
+.match .row > span {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8e97b5;
+}
+
+/* ---------- The rifle on the main menu ---------- */
+
+.loadout {
+  width: min(680px, 100%);
+  padding: 12px;
+  text-align: left;
+  background: rgba(123, 140, 255, 0.07);
+  border: 1px solid rgba(123, 140, 255, 0.22);
+  border-radius: 14px;
+}
+
+.loadout header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.loadout h3 {
+  font-size: 15px;
+}
+
+.loadout header button {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+.loadout-parts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.loadout-parts button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.loadout-parts svg {
+  flex: none;
+  color: #9aa6ff;
+}
+
+.loadout-parts small,
+.rifle nav small {
+  display: block;
+  font-size: 11px;
+  color: #8e97b5;
+}
+
+.sidearm {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #aab2cc;
+}
+
+/* What it all adds up to, in one strip. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(123, 140, 255, 0.18);
+}
+
+.figures dt {
+  font-size: 11px;
+  color: #8e97b5;
+}
+
+.figures dd {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+/* ---------- The rifle bench ---------- */
+
+.rifle nav {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.rifle nav button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+}
+
+.rifle nav button.selected small {
+  color: #dfe3ff;
+}
+
+.rifle aside {
+  min-height: 0;
+  gap: 12px;
+}
+
+.rifle header button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.rifle .dialog-content {
+  padding-top: 16px;
+}
+
+.rifle .option {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 11px 14px;
+  text-align: left;
+}
+
+.option span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: #aab2cc;
+}
+
+.option.selected span {
+  color: #e4e7ff;
+}
+
+.rifle footer {
+  justify-content: space-between;
+}
+
+.rifle footer .primary {
+  padding: 9px 32px;
+}
+
+@media (max-width: 640px) {
+  .loadout-parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 800px), (max-height: 520px) {
+  .sniper-card {
+    padding: 5px 8px;
+    font-size: 9px;
+    line-height: 1.5;
+  }
+
+  .sniper-card b {
+    font-size: 11px;
+  }
+
+  .sniper-card .prompt {
+    display: none;
+  }
+}
+
+/* Thumbs own the bottom corners on a phone, so the cards move up. */
+.on-touch .sniper-body {
+  bottom: auto;
+  top: 120px;
+  min-width: 130px;
+}
+
+.on-touch .sniper-ammo {
+  bottom: auto;
+  top: 110px;
+}
+
+.on-touch .sniper-scope-data {
+  top: 165px;
+  right: auto;
+  left: 50%;
+  translate: -50%;
+  display: none;
+}
+
+.touch-pad .touch-sprint {
+  --column: 0;
+  --row: 2;
+}
+
+.touch-pad .touch-zoomIn {
+  --column: 2;
+  --row: 2;
+}
+
+.touch-pad .touch-zoomOut {
+  --column: 3;
+  --row: 2;
+}
+
+.touch-pad .touch-zeroUp {
+  --column: 4;
+  --row: 1;
+}
+
+.touch-pad .touch-zeroDown {
+  --column: 4;
+  --row: 0;
+}

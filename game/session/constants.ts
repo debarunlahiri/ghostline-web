@@ -13,18 +13,23 @@ export const DRAW_SECONDS = 0.4;
 export const TRIGGER_BUFFER = 0.15;
 /** Time to bring the gun back up after sprinting. */
 export const SPRINT_OUT_SECONDS = 0.12;
-export const fullMags = () =>
-  Object.fromEntries(LOADOUT.map((id) => [id, WEAPONS[id].mag])) as Record<
+/** Extra ammunition each sector brings, as a share of sector 1's. */
+const AMMO_PER_SECTOR = 0.1;
+/** Rounds in one magazine of yours, which grows with the sector. */
+export const magSize = (id: WeaponId, sector: number) =>
+  Math.round(WEAPONS[id].mag * (1 + AMMO_PER_SECTOR * (sector - 1)));
+export const fullMags = (sector = 1) =>
+  Object.fromEntries(LOADOUT.map((id) => [id, magSize(id, sector)])) as Record<
     WeaponId,
     number
   >;
 /** Spare magazines carried in free roam. */
 export const RESERVE_MAGS = 5;
-export const fullReserves = () =>
+export const fullReserves = (sector = 1) =>
   Object.fromEntries(
     LOADOUT.map((id) => [
       id,
-      WEAPONS[id].mag * (WEAPONS[id].reserveMags ?? RESERVE_MAGS),
+      magSize(id, sector) * (WEAPONS[id].reserveMags ?? RESERVE_MAGS),
     ]),
   ) as Record<WeaponId, number>;
 export const MAX_GRENADES = 4;

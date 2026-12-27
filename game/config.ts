@@ -1,12 +1,17 @@
 import type { WeaponId } from "./arsenal";
 import { DEFAULT_BINDINGS, type Bindings } from "./controls";
+import { DEFAULT_SETUP, type SniperSetup } from "./sniper/loadout";
+import type { SniperHud } from "./sniper/types";
 
 export type Difficulty = "rookie" | "agent" | "phantom";
 
 export type Phase = "menu" | "warmup" | "live" | "over";
 
-/** freeroam: the open district until you go down. timed: the training bay against the clock. */
-export type Mode = "freeroam" | "timed";
+/**
+ * freeroam: the open district until you go down. timed: the training bay against
+ * the clock. sniper: pick off the goons in the war zone from a rooftop.
+ */
+export type Mode = "freeroam" | "timed" | "sniper";
 
 /** The maps free roam can be played on. */
 export const MAPS = {
@@ -72,6 +77,8 @@ export interface Settings {
   crosshair: string;
   /** Round length in seconds. */
   duration: number;
+  /** Attachments on the sniper rifle. */
+  sniper: SniperSetup;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -97,6 +104,7 @@ export const DEFAULT_SETTINGS: Settings = {
   musicVolume: 0.6,
   crosshair: "#5dffb0",
   duration: 180,
+  sniper: DEFAULT_SETUP,
 };
 
 export const DIFFICULTY = {
@@ -193,6 +201,8 @@ export interface HudState {
   feed: { id: number; text: string };
   /** Direction to a nearby enemy grenade, or null. */
   threat: number | null;
+  /** Set in sniper mode only. */
+  sniper: SniperHud | null;
 }
 
 export const INITIAL_HUD: HudState = {
@@ -236,6 +246,7 @@ export const INITIAL_HUD: HudState = {
   announce: { id: 0, title: "", detail: "" },
   feed: { id: 0, text: "" },
   threat: null,
+  sniper: null,
 };
 
 /** Armour takes hits in full until it is used up, as in Warzone. */
